@@ -22,6 +22,10 @@
   <img src="assets/preview-demo.svg" width="100%" alt="Antigravity Token Autopsy — 4 Culprits, Effort Tier Breakdown, 7-Day Combo Chart, and One-Click Smart Handoff Preview (Synthetic Demo Data)" />
 </p>
 
+<p align="center">
+  🎬 <b>Watch Live Demo:</b> <a href="https://youtu.be/Jyfxb6MwXzA">16:9 Full Walkthrough (2m 12s)</a> · <a href="https://youtube.com/shorts/OIXdrpJNdRE">9:16 Quick Shorts (49s)</a>
+</p>
+
 ---
 
 ## Why Not Another Token Dashboard?

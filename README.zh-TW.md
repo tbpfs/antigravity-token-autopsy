@@ -22,6 +22,10 @@
   <img src="assets/preview-demo.svg" width="100%" alt="Antigravity Token 抓漏達人脫敏示範預覽：四大兇手、思考強度佔比、7 天趨勢圖與一鍵濃縮開新對話" />
 </p>
 
+<p align="center">
+  🎬 <b>實機影片演示：</b> <a href="https://youtu.be/Jyfxb6MwXzA">16:9 完整教學長片（2 分 12 秒）</a> · <a href="https://youtube.com/shorts/OIXdrpJNdRE">9:16 艾莉精華 Shorts（49 秒）</a>
+</p>
+
 ---
 
 ## 為什麼不做第 72 個「Token 監控儀表板」？
