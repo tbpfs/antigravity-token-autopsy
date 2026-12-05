@@ -18,6 +18,10 @@
 > **Your Antigravity weekly quota didn't vanish randomly.**  
 > **Find the 4 hidden culprits burning 60%+ of your tokens — in 10 seconds, 100% offline, with zero dependencies.**
 
+<p align="center">
+  <img src="assets/preview-demo.svg" width="100%" alt="Antigravity Token Autopsy — 4 Culprits, 7-Day Combo Chart, and One-Click Smart Handoff Preview (Synthetic Demo Data)" />
+</p>
+
 ---
 
 ## Why Not Another Token Dashboard?

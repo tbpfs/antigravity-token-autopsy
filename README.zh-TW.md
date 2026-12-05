@@ -18,6 +18,10 @@
 > **你的 Antigravity 週額度不是莫名消失的。**  
 > **10 秒揪出偷吃你 60%+ Token 的 4 個隱藏元兇——純 Python 零依賴、100% 離線、一鍵止血交接。**
 
+<p align="center">
+  <img src="assets/preview-demo.svg" width="100%" alt="Antigravity Token 驗屍官脫敏示範預覽：四大兇手、7 天趨勢圖與一鍵濃縮開新對話" />
+</p>
+
 ---
 
 ## 為什麼不做第 72 個「Token 監控儀表板」？
