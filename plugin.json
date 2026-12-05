@@ -1,7 +1,7 @@
 {
   "name": "antigravity-token-autopsy",
-  "version": "1.0.0",
-  "description": "Zero-dependency local MCP App & Skill for Google Antigravity that diagnoses the 4 hidden culprits burning your weekly quota (Marathon Context Snowball, Model-Swap Cache Tax, Runaway Subagent Media Leaks, Hidden Config Overhead) with one-click Smart Handoff.",
+  "version": "1.1.0",
+  "description": "Zero-dependency local MCP App & Skill for Google Antigravity that diagnoses the 4 hidden culprits burning your weekly quota (Marathon Context Snowball, Model-Swap Cache Tax, Runaway Subagent Media Leaks, Hidden Config Overhead) + Effort Tier burn breakdown & one-click Smart Handoff.",
   "author": "Purple Maple (ai-purplemaple.com)",
   "homepage": "https://github.com/tbpfs/antigravity-token-autopsy",
   "license": "MIT",

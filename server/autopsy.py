@@ -18,10 +18,21 @@ from pathlib import Path
 import re
 from typing import Any
 
-# In-memory parsed transcript cache: path_str -> (mtime_ns, size, parsed_dict)
-_CACHE: dict[str, tuple[int, int, dict[str, Any]]] = {}
+# In-memory parsed transcript cache: (path_str, tz_key) -> (mtime_ns, size, parsed_dict)
+_CACHE: dict[tuple[str, str], tuple[int, int, dict[str, Any]]] = {}
 
-_SAFE_CID_RE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
+_SAFE_CID_RE = re.compile(r"\A[A-Za-z0-9_-]{6,64}\Z")
+_ISO_FRAC_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2})\.(\d+)(.*)$")
+
+_SECRET_PATTERNS = (
+    re.compile(r"\bsk-[A-Za-z0-9_-]{16,}"),
+    re.compile(r"\bAIza[A-Za-z0-9_-]{20,}"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{20,}"),
+    re.compile(r"\bBearer\s+[A-Za-z0-9._-]{16,}", re.IGNORECASE),
+    re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"),
+    re.compile(r"[A-Za-z]:[/\\]Users[/\\][^/\\\s\"'<>|)\]]+", re.IGNORECASE),
+    re.compile(r"/(?:Users|home)/[^/\s\"'<>|)\]]+"),
+)
 
 MARATHON_STEPS_THRESHOLD = 150
 MARATHON_CTX_THRESHOLD = 200_000
@@ -35,6 +46,51 @@ def get_gemini_dir(override: Path | None = None) -> Path:
         return override
     env = os.environ.get("GEMINI_DIR")
     return Path(env).expanduser() if env else (Path.home() / ".gemini")
+
+
+def _redact_secrets(text: str) -> str:
+    cleaned = text
+    for pat in _SECRET_PATTERNS:
+        cleaned = pat.sub("[REDACTED]", cleaned)
+    return cleaned
+
+
+def _extract_text_len(val: Any) -> int:
+    """Measure character length of text/thinking fields without counting JSON dict keys."""
+    if not val:
+        return 0
+    if isinstance(val, str):
+        return len(val)
+    if isinstance(val, list):
+        return sum(_extract_text_len(item) for item in val)
+    if isinstance(val, dict):
+        total = 0
+        for key in ("text", "thinking", "content", "value"):
+            if key in val:
+                total += _extract_text_len(val[key])
+        return total
+    return len(str(val))
+
+
+def _parse_iso_day(ts_str: str, tz: timezone, fallback_day: str) -> str:
+    """Parse ISO-8601 / RFC3339Nano timestamps safely on Python 3.10+."""
+    s = str(ts_str or "").strip()
+    if not s:
+        return fallback_day
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    m = _ISO_FRAC_RE.match(s)
+    if m:
+        base, frac, rest = m.group(1), m.group(2), m.group(3)
+        frac6 = (frac + "000000")[:6]
+        s = f"{base}.{frac6}{rest}"
+    try:
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=tz)
+        return dt.astimezone(tz).strftime("%Y-%m-%d")
+    except Exception:
+        return fallback_day
 
 
 def pretty_model(raw: str) -> str:
@@ -53,108 +109,137 @@ def pretty_model(raw: str) -> str:
     return " ".join(p.capitalize() for p in parts) + suffix
 
 
+def _extract_effort_tier(model_label: str) -> str:
+    for tier in ("Extra High", "High", "Medium", "Low"):
+        if model_label.endswith(f"({tier})"):
+            return tier
+    return "Standard"
+
+
+def _compute_effort_breakdown(models_map: dict[str, dict[str, int]]) -> list[dict[str, Any]]:
+    tiers: dict[str, dict[str, int]] = defaultdict(lambda: {"in": 0, "out": 0, "net": 0, "steps": 0})
+    grand_net = 0
+    for model_label, stats in models_map.items():
+        tier = _extract_effort_tier(model_label)
+        t_in = int(stats.get("in") or 0)
+        t_out = int(stats.get("out") or 0)
+        t_net = t_in + t_out
+        tiers[tier]["in"] += t_in
+        tiers[tier]["out"] += t_out
+        tiers[tier]["net"] += t_net
+        tiers[tier]["steps"] += int(stats.get("steps") or 0)
+        grand_net += t_net
+
+    denom = grand_net or 1
+    out_list = []
+    for tier, st in tiers.items():
+        out_list.append(
+            {
+                "tier": tier,
+                "in": st["in"],
+                "out": st["out"],
+                "net": st["net"],
+                "steps": st["steps"],
+                "share_pct": round((st["net"] / denom) * 100.0, 1) if grand_net > 0 else 0.0,
+            }
+        )
+    out_list.sort(key=lambda x: x["net"], reverse=True)
+    return out_list
+
+
 def _clean_user_text(raw: Any, limit: int = 48) -> str:
     txt = str(raw or "").replace("<USER_REQUEST>", "").replace("</USER_REQUEST>", "")
-    cleaned = " ".join(txt.split()).strip()
+    cleaned = _redact_secrets(" ".join(txt.split()).strip())
     return cleaned[:limit]
 
 
 def _parse_transcript(path: Path, tz: timezone) -> dict[str, Any]:
     st = path.stat()
-    key = str(path)
-    cached = _CACHE.get(key)
+    cache_key = (str(path), str(tz))
+    cached = _CACHE.get(cache_key)
     if cached and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
         return cached[2]
 
     cid = path.parent.parent.parent.name
     mtime = datetime.fromtimestamp(st.st_mtime, tz)
+    fallback_day = mtime.strftime("%Y-%m-%d")
 
-    c_in = c_cache = c_out = c_steps = c_media = max_ctx = 0
-    swap_count = 0
-    swap_waste = 0
-    thinking_chars = 0
-    output_chars = 0
+    lifetime_steps = 0
+    max_ctx = 0
     first_user = ""
     prev_model = ""
     prev_ctx = 0
 
-    by_day: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0])  # in, cache, out, steps
+    # 9-int daily buckets: [in, cache, out, steps, media, swap_count, swap_waste, thinking_chars, output_chars]
+    by_day: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0, 0, 0, 0, 0])
     by_model_day: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0, 0])
 
     try:
-        for ln in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            try:
-                obj = json.loads(ln)
-            except Exception:
-                continue
-
-            if not first_user and obj.get("type") == "USER_INPUT" and obj.get("content"):
-                first_user = _clean_user_text(obj["content"], 48)
-
-            media = obj.get("media")
-            if isinstance(media, list) and media:
-                c_media += len(media)
-
-            thinking = obj.get("thinking")
-            if thinking:
-                thinking_chars += len(str(thinking))
-            if obj.get("type") == "PLANNER_RESPONSE" and obj.get("content"):
-                output_chars += len(str(obj["content"]))
-
-            it = int(obj.get("input_tokens") or 0)
-            ct = int(obj.get("cache_read_tokens") or 0)
-            ot = int(obj.get("output_tokens") or 0)
-            if not (it or ct or ot):
-                continue
-
-            c_in += it
-            c_cache += ct
-            c_out += ot
-            c_steps += 1
-            ctx = it + ct
-            if ctx > max_ctx:
-                max_ctx = ctx
-
-            raw_model = str(obj.get("model") or "")
-            if (
-                prev_model
-                and raw_model
-                and raw_model != prev_model
-                and prev_ctx >= SWAP_CTX_THRESHOLD
-                and it >= SWAP_INPUT_SPIKE
-            ):
-                swap_count += 1
-                swap_waste += it
-            if raw_model:
-                prev_model = raw_model
-            prev_ctx = ctx
-
-            m_label = pretty_model(raw_model or "unknown")
-            day_str = mtime.strftime("%Y-%m-%d")
-            ts_str = obj.get("created_at", "")
-            if ts_str:
+        with path.open("r", encoding="utf-8", errors="replace") as fh:
+            for ln in fh:
                 try:
-                    dt = datetime.fromisoformat(str(ts_str).replace("Z", "+00:00")).astimezone(tz)
-                    day_str = dt.strftime("%Y-%m-%d")
+                    obj = json.loads(ln)
                 except Exception:
-                    pass
+                    continue
+                if not isinstance(obj, dict):
+                    continue
 
-            d_arr = by_day[day_str]
-            d_arr[0] += it
-            d_arr[1] += ct
-            d_arr[2] += ot
-            d_arr[3] += 1
+                if not first_user and obj.get("type") == "USER_INPUT" and obj.get("content"):
+                    first_user = _clean_user_text(obj["content"], 48)
 
-            m_arr = by_model_day[(day_str, m_label)]
-            m_arr[0] += it
-            m_arr[1] += ct
-            m_arr[2] += ot
-            m_arr[3] += 1
+                day_str = _parse_iso_day(obj.get("created_at", ""), tz, fallback_day)
+                d_arr = by_day[day_str]
+
+                media = obj.get("media")
+                if isinstance(media, list) and media:
+                    d_arr[4] += len(media)
+
+                t_len = _extract_text_len(obj.get("thinking"))
+                if t_len:
+                    d_arr[7] += t_len
+                if obj.get("type") == "PLANNER_RESPONSE":
+                    o_len = _extract_text_len(obj.get("content"))
+                    if o_len:
+                        d_arr[8] += o_len
+
+                it = int(obj.get("input_tokens") or 0)
+                ct = int(obj.get("cache_read_tokens") or 0)
+                ot = int(obj.get("output_tokens") or 0)
+                if not (it or ct or ot):
+                    continue
+
+                lifetime_steps += 1
+                ctx = it + ct
+                if ctx > max_ctx:
+                    max_ctx = ctx
+
+                d_arr[0] += it
+                d_arr[1] += ct
+                d_arr[2] += ot
+                d_arr[3] += 1
+
+                raw_model = str(obj.get("model") or "")
+                if (
+                    prev_model
+                    and raw_model
+                    and raw_model != prev_model
+                    and prev_ctx >= SWAP_CTX_THRESHOLD
+                    and it >= SWAP_INPUT_SPIKE
+                ):
+                    d_arr[5] += 1
+                    d_arr[6] += it
+                if raw_model:
+                    prev_model = raw_model
+                prev_ctx = ctx
+
+                m_label = pretty_model(raw_model or "unknown")
+                m_arr = by_model_day[(day_str, m_label)]
+                m_arr[0] += it
+                m_arr[1] += ct
+                m_arr[2] += ot
+                m_arr[3] += 1
     except Exception:
         pass
-
-    denom = c_in + c_cache
-    hit_rate = round((c_cache / denom) * 100.0, 1) if denom > 0 else 0.0
 
     result = {
         "cid": cid,
@@ -163,22 +248,12 @@ def _parse_transcript(path: Path, tz: timezone) -> dict[str, Any]:
         "mtime_ts": st.st_mtime,
         "title": first_user or f"Subagent / Background ({cid[:8]})",
         "is_subagent": not bool(first_user),
-        "in": c_in,
-        "cache": c_cache,
-        "out": c_out,
-        "net": c_in + c_out,
-        "steps": c_steps,
+        "lifetime_steps": lifetime_steps,
         "max_ctx": max_ctx,
-        "media": c_media,
-        "hit_rate": hit_rate,
-        "swap_count": swap_count,
-        "swap_waste": swap_waste,
-        "thinking_chars": thinking_chars,
-        "output_chars": output_chars,
         "by_day": dict(by_day),
         "by_model_day": {f"{k[0]}||{k[1]}": v for k, v in by_model_day.items()},
     }
-    _CACHE[key] = (st.st_mtime_ns, st.st_size, result)
+    _CACHE[cache_key] = (st.st_mtime_ns, st.st_size, result)
     return result
 
 
@@ -187,21 +262,20 @@ def _scan_config_overhead(gemini_dir: Path) -> dict[str, Any]:
     gemini_md = gemini_dir / "GEMINI.md"
     gemini_bytes = gemini_md.stat().st_size if gemini_md.is_file() else 0
 
-    plugins_dir = gemini_dir / "config" / "plugins"
-    plugin_count = 0
-    if plugins_dir.is_dir():
+    def _count_clean_subdirs(parent: Path) -> int:
+        if not parent.is_dir():
+            return 0
         try:
-            plugin_count = sum(1 for d in plugins_dir.iterdir() if d.is_dir())
+            return sum(
+                1
+                for d in parent.iterdir()
+                if d.is_dir() and not d.name.startswith(".") and d.name != "__pycache__"
+            )
         except OSError:
-            plugin_count = 0
+            return 0
 
-    skills_dir = gemini_dir / "config" / "skills"
-    skill_count = 0
-    if skills_dir.is_dir():
-        try:
-            skill_count = sum(1 for d in skills_dir.iterdir() if d.is_dir())
-        except OSError:
-            skill_count = 0
+    plugin_count = _count_clean_subdirs(gemini_dir / "config" / "plugins")
+    skill_count = _count_clean_subdirs(gemini_dir / "config" / "skills")
 
     # Conservative estimate of fixed per-turn system prompt overhead:
     # ~1 token per 3 bytes of multilingual GEMINI.md + ~450 tokens/plugin tool schemas + ~65 tokens/skill desc
@@ -222,21 +296,47 @@ def _severity(val: float, high: float, med: float) -> str:
     return "low"
 
 
+def _compute_health_score(
+    *,
+    marathon_share_pct: float,
+    total_swaps: int,
+    total_media: int,
+    leak_count: int,
+    turn_overhead: int,
+    thinking_ratio: float,
+    total_convs: int,
+) -> int | None:
+    """Compute true 0..100 Health Score (returns None when no conversations exist in window)."""
+    if total_convs == 0:
+        return None
+    score = 100
+    score -= min(35, int(marathon_share_pct * 0.5))
+    score -= min(25, total_swaps * 2)
+    media_pen = 15 if total_media >= 500 else (8 if total_media >= 100 else 0)
+    leak_pen = 5 if leak_count >= 2 else (3 if leak_count >= 1 and total_media < 100 else 0)
+    score -= min(20, media_pen + leak_pen)
+    cfg_pen = 10 if turn_overhead >= 10_000 else (5 if turn_overhead >= 5_000 else 0)
+    think_pen = 10 if thinking_ratio >= 4.0 else (5 if thinking_ratio >= 2.5 else 0)
+    score -= min(20, cfg_pen + think_pen)
+    return max(0, min(100, score))
+
+
 def load_autopsy_report(
     days: int = 7,
     gemini_dir: Path | None = None,
     demo: bool = False,
 ) -> dict[str, Any]:
+    days = max(1, min(int(days or 7), 30))
     if demo:
         return build_demo_report(days=days)
 
-    days = max(1, min(int(days or 7), 30))
     tz = datetime.now().astimezone().tzinfo or timezone.utc
     now = datetime.now(tz)
     today_str = now.strftime("%Y-%m-%d")
     day_keys = [(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days - 1, -1, -1)]
     valid_days = set(day_keys)
-    cutoff_ts = (now - timedelta(days=days)).timestamp()
+    start_day = datetime(now.year, now.month, now.day, tzinfo=tz) - timedelta(days=days - 1)
+    cutoff_ts = start_day.timestamp()
 
     gdir = get_gemini_dir(gemini_dir)
     brain = gdir / "antigravity" / "brain"
@@ -251,6 +351,7 @@ def load_autopsy_report(
     )
 
     all_convs: list[dict[str, Any]] = []
+    seen_cache_keys: set[tuple[str, str]] = set()
     total_swaps = 0
     total_swap_waste = 0
     total_media = 0
@@ -264,35 +365,47 @@ def load_autopsy_report(
                     continue
             except OSError:
                 continue
-            info = _parse_transcript(p, tz)
-            if info["steps"] <= 0:
-                continue
+            seen_cache_keys.add((str(p), str(tz)))
+            parsed = _parse_transcript(p, tz)
 
-            all_convs.append(info)
-            total_swaps += info["swap_count"]
-            total_swap_waste += info["swap_waste"]
-            total_media += info["media"]
-            total_thinking_chars += info["thinking_chars"]
-            total_output_chars += info["output_chars"]
+            win_in = win_cache = win_out = win_steps = 0
+            win_media = win_swaps = win_swap_waste = 0
+            win_thinking = win_output = 0
 
-            for day_str, arr in info["by_day"].items():
+            for day_str, arr in parsed["by_day"].items():
+                if day_str not in valid_days:
+                    continue
+                win_in += arr[0]
+                win_cache += arr[1]
+                win_out += arr[2]
+                win_steps += arr[3]
+                win_media += arr[4]
+                win_swaps += arr[5]
+                win_swap_waste += arr[6]
+                win_thinking += arr[7]
+                win_output += arr[8]
+
                 if day_str == today_str:
                     today["in"] += arr[0]
                     today["cache"] += arr[1]
                     today["out"] += arr[2]
                     today["steps"] += arr[3]
-                if day_str in valid_days:
-                    period["in"] += arr[0]
-                    period["cache"] += arr[1]
-                    period["out"] += arr[2]
-                    period["steps"] += arr[3]
-                    dm = daily_map[day_str]
-                    dm["in"] += arr[0]
-                    dm["cache"] += arr[1]
-                    dm["out"] += arr[2]
-                    dm["steps"] += arr[3]
 
-            for mk, arr in info["by_model_day"].items():
+                period["in"] += arr[0]
+                period["cache"] += arr[1]
+                period["out"] += arr[2]
+                period["steps"] += arr[3]
+                dm = daily_map[day_str]
+                dm["in"] += arr[0]
+                dm["cache"] += arr[1]
+                dm["out"] += arr[2]
+                dm["steps"] += arr[3]
+
+            # Exclude conversations with 0 steps inside the requested time window (prevents cross-week leak)
+            if win_steps <= 0:
+                continue
+
+            for mk, arr in parsed["by_model_day"].items():
                 day_str, mname = mk.split("||", 1)
                 if day_str in valid_days:
                     m = models_map[mname]
@@ -301,38 +414,89 @@ def load_autopsy_report(
                     m["out"] += arr[2]
                     m["steps"] += arr[3]
 
-    # Culprit 1: Marathon context snowball
-    total_conv_net = sum(c["net"] for c in all_convs) or 1
-    marathons = [
-        c
-        for c in all_convs
-        if c["steps"] >= MARATHON_STEPS_THRESHOLD or c["max_ctx"] >= MARATHON_CTX_THRESHOLD
-    ]
+            denom = win_in + win_cache
+            win_hit_rate = round((win_cache / denom) * 100.0, 1) if denom > 0 else 0.0
+            win_net = win_in + win_out
+            is_marathon = (
+                parsed["lifetime_steps"] >= MARATHON_STEPS_THRESHOLD
+                or parsed["max_ctx"] >= MARATHON_CTX_THRESHOLD
+            )
+            is_leak = (
+                win_media >= 50
+                or (parsed["is_subagent"] and win_hit_rate < 60.0 and win_steps >= 10)
+            )
+
+            all_convs.append(
+                {
+                    "cid": parsed["cid"],
+                    "short_id": parsed["short_id"],
+                    "mtime": parsed["mtime"],
+                    "mtime_ts": parsed["mtime_ts"],
+                    "title": parsed["title"],
+                    "is_subagent": parsed["is_subagent"],
+                    "lifetime_steps": parsed["lifetime_steps"],
+                    "in": win_in,
+                    "cache": win_cache,
+                    "out": win_out,
+                    "net": win_net,
+                    "steps": win_steps,
+                    "max_ctx": parsed["max_ctx"],
+                    "media": win_media,
+                    "hit_rate": win_hit_rate,
+                    "swap_count": win_swaps,
+                    "swap_waste": win_swap_waste,
+                    "is_marathon": is_marathon,
+                    "is_leak": is_leak,
+                    "is_red": (
+                        is_marathon
+                        or win_media >= MEDIA_ALERT_THRESHOLD
+                        or (parsed["is_subagent"] and win_hit_rate < 60.0 and win_steps >= 10)
+                    ),
+                }
+            )
+            total_swaps += win_swaps
+            total_swap_waste += win_swap_waste
+            total_media += win_media
+            total_thinking_chars += win_thinking
+            total_output_chars += win_output
+
+    # Prune stale _CACHE entries that are no longer active
+    for stale_key in [k for k in _CACHE if k[1] == str(tz) and k not in seen_cache_keys]:
+        _CACHE.pop(stale_key, None)
+
+    # Culprit 1: Marathon context snowball (window-scoped net tokens)
+    period_net = (period["in"] + period["out"]) or 1
+    marathons = [c for c in all_convs if c["is_marathon"]]
     marathon_net = sum(c["net"] for c in marathons)
-    marathon_share_pct = round((marathon_net / total_conv_net) * 100.0, 1) if all_convs else 0.0
+    marathon_share_pct = round(min(100.0, (marathon_net / period_net) * 100.0), 1) if all_convs else 0.0
 
     # Culprit 3: Media / Subagent leaks
     media_leaks = sorted(
-        [
-            c
-            for c in all_convs
-            if c["media"] >= 50 or (c["is_subagent"] and c["hit_rate"] < 60.0 and c["steps"] >= 10)
-        ],
+        [c for c in all_convs if c["is_leak"]],
         key=lambda x: (x["media"], x["net"]),
         reverse=True,
     )
     top_leak = media_leaks[0] if media_leaks else None
+    media_severity = (
+        "high"
+        if (total_media >= 500 or len(media_leaks) >= 3)
+        else ("med" if (total_media >= 100 or len(media_leaks) >= 1) else "low")
+    )
 
-    # Culprit 4: Hidden config overhead & thinking ratio
+    # Culprit 4: Hidden config overhead & thinking ratio (guard zero/tiny output denominator)
     cfg = _scan_config_overhead(gdir)
     thinking_ratio = (
-        round(total_thinking_chars / max(total_output_chars, 1), 1)
-        if total_thinking_chars > 0
+        round(total_thinking_chars / total_output_chars, 1)
+        if total_thinking_chars > 0 and total_output_chars >= 50
         else 0.0
     )
 
-    # Sort recent conversations by mtime desc
-    recent_sorted = sorted(all_convs, key=lambda x: x["mtime_ts"], reverse=True)[:10]
+    # Heavy Sessions: prioritize red-alert & highest window net burn so culprits are never hidden
+    recent_sorted = sorted(
+        all_convs,
+        key=lambda x: (1 if x["is_red"] else 0, x["net"], x["mtime_ts"]),
+        reverse=True,
+    )[:12]
     recent = [
         {
             "cid": c["cid"],
@@ -345,15 +509,12 @@ def load_autopsy_report(
             "out": c["out"],
             "net": c["net"],
             "steps": c["steps"],
+            "lifetime_steps": c["lifetime_steps"],
             "max_ctx": c["max_ctx"],
             "media": c["media"],
             "hit_rate": c["hit_rate"],
             "swap_count": c["swap_count"],
-            "is_red": (
-                c["steps"] >= MARATHON_STEPS_THRESHOLD
-                or c["max_ctx"] >= MARATHON_CTX_THRESHOLD
-                or c["media"] >= MEDIA_ALERT_THRESHOLD
-            ),
+            "is_red": c["is_red"],
         }
         for c in recent_sorted
     ]
@@ -383,14 +544,17 @@ def load_autopsy_report(
             reverse=True,
         )[:6]
     ]
+    effort_breakdown = _compute_effort_breakdown(models_map)
 
-    # Health score (0-100): penalize marathon share, model swaps, media leaks, high thinking ratio
-    score = 100
-    score -= min(35, int(marathon_share_pct * 0.5))
-    score -= min(25, total_swaps * 2)
-    score -= min(20, 15 if total_media >= 500 else (8 if total_media >= 100 else 0))
-    score -= min(20, 12 if cfg["estimated_turn_overhead"] >= 10000 else (6 if cfg["estimated_turn_overhead"] >= 5000 else 0))
-    score = max(10, min(100, score))
+    score = _compute_health_score(
+        marathon_share_pct=marathon_share_pct,
+        total_swaps=total_swaps,
+        total_media=total_media,
+        leak_count=len(media_leaks),
+        turn_overhead=cfg["estimated_turn_overhead"],
+        thinking_ratio=thinking_ratio,
+        total_convs=len(all_convs),
+    )
 
     return {
         "demo": False,
@@ -420,7 +584,7 @@ def load_autopsy_report(
                 "top_leak_id": top_leak["short_id"] if top_leak else "",
                 "top_leak_media": top_leak["media"] if top_leak else 0,
                 "top_leak_hit_rate": top_leak["hit_rate"] if top_leak else 0.0,
-                "severity": _severity(total_media, 500, 100),
+                "severity": media_severity,
             },
             "config_thinking": {
                 **cfg,
@@ -434,6 +598,7 @@ def load_autopsy_report(
         },
         "recent": recent,
         "models": model_list,
+        "effort_breakdown": effort_breakdown,
     }
 
 
@@ -444,77 +609,107 @@ def build_handoff_prompt(
     lang: str = "en",
 ) -> dict[str, Any]:
     """Generate a clean, compact handoff prompt from the tail of a heavy conversation."""
-    if demo or cid.startswith("demo-"):
-        if lang == "zh":
-            prompt = (
-                "【精簡交接｜自超長對話切分】\n"
-                "- 原對話：demo-001（SaaS Billing Refactor，已達 482 步 / 520K 上下文）\n"
-                "- 已完成：完成 Stripe Webhook 冪等重試機制與單元測試。\n"
-                "- 待接續：檢查 checkout timeout 邊界條件並執行部署前驗證。\n"
-                "- 規則：請勿重讀整個舊紀錄，只讀與上述待辦直接相關的檔案即可。"
-            )
+    if demo:
+        if cid == "demo-sub":
+            if lang == "zh":
+                prompt = (
+                    "【精簡交接｜隔離失控子代理（demo-sub）】\n"
+                    "- 原任務：Browser E2E Loop（已累積 318 步 / 2,840 張截圖，快取命中率僅 43.2%）\n"
+                    "- 止血處方：關閉全頁循環截圖，改為「僅檢查失敗斷言 + 最多 10 步硬上限」。\n"
+                    "- 待接續：用單一步驟確認結帳表單送出狀態後立即結束子代理。"
+                )
+            else:
+                prompt = (
+                    "[Smart Handoff | Isolated Runaway Subagent (demo-sub)]\n"
+                    "- Previous Subagent: Browser E2E Loop (318 steps / 2,840 screenshots / 43.2% cache hit)\n"
+                    "- Fix Applied: Disable continuous screenshot loops and cap verification to <=10 steps.\n"
+                    "- Next Action: Run a single DOM assertion on checkout submit state and exit immediately."
+                )
         else:
-            prompt = (
-                "[Smart Handoff from Long Session]\n"
-                "- Previous Session: demo-001 (SaaS Billing Refactor — 482 steps / 520K ctx)\n"
-                "- Completed: Implemented idempotent Stripe webhook retries and unit tests.\n"
-                "- Next Action: Verify checkout timeout edge cases and run pre-release checks.\n"
-                "- Guardrail: Do NOT re-read full historical logs; inspect only files required for the next action."
-            )
+            if lang == "zh":
+                prompt = (
+                    "【精簡交接｜自超長對話切分】\n"
+                    "- 原對話：demo-001（SaaS Billing Refactor，已達 482 步 / 524K 上下文）\n"
+                    "- 已完成：完成 Stripe Webhook 冪等重試機制與單元測試。\n"
+                    "- 待接續：檢查 checkout timeout 邊界條件並執行部署前驗證。\n"
+                    "- 規則：請勿重讀整個舊紀錄，只讀與上述待辦直接相關的檔案即可。"
+                )
+            else:
+                prompt = (
+                    "[Smart Handoff from Long Session]\n"
+                    "- Previous Session: demo-001 (SaaS Billing Refactor — 482 steps / 524K ctx)\n"
+                    "- Completed: Implemented idempotent Stripe webhook retries and unit tests.\n"
+                    "- Next Action: Verify checkout timeout edge cases and run pre-release checks.\n"
+                    "- Guardrail: Do NOT re-read full historical logs; inspect only files required for the next action."
+                )
         return {"ok": True, "cid": cid, "prompt": prompt}
 
     if not _SAFE_CID_RE.match(cid or ""):
         return {"ok": False, "cid": cid, "error": "Invalid conversation ID format."}
 
     gdir = get_gemini_dir(gemini_dir)
-    transcript = gdir / "antigravity" / "brain" / cid / ".system_generated" / "logs" / "transcript.jsonl"
-    if not transcript.is_file():
-        return {"ok": False, "cid": cid, "error": "Transcript not found for this conversation ID."}
+    brain_root = (gdir / "antigravity" / "brain").resolve()
+    transcript = brain_root / cid / ".system_generated" / "logs" / "transcript.jsonl"
+    try:
+        resolved = transcript.resolve()
+        if not resolved.is_relative_to(brain_root) or not resolved.is_file():
+            return {"ok": False, "cid": cid, "error": "Transcript not found for this conversation ID."}
+    except OSError:
+        return {"ok": False, "cid": cid, "error": "Unable to resolve transcript path safely."}
 
     user_msgs: list[str] = []
     last_assistant = ""
     steps = 0
-    for ln in transcript.read_text(encoding="utf-8", errors="replace").splitlines():
-        try:
-            obj = json.loads(ln)
-        except Exception:
-            continue
-        if obj.get("input_tokens") or obj.get("output_tokens"):
-            steps += 1
-        t = obj.get("type")
-        if t == "USER_INPUT" and obj.get("content"):
-            cleaned = _clean_user_text(obj["content"], 160)
-            if cleaned:
-                user_msgs.append(cleaned)
-        elif t == "PLANNER_RESPONSE" and obj.get("content"):
-            cleaned = _clean_user_text(obj["content"], 260)
-            if cleaned:
-                last_assistant = cleaned
+    try:
+        with resolved.open("r", encoding="utf-8", errors="replace") as fh:
+            for ln in fh:
+                try:
+                    obj = json.loads(ln)
+                except Exception:
+                    continue
+                if not isinstance(obj, dict):
+                    continue
+                if obj.get("input_tokens") or obj.get("output_tokens") or obj.get("cache_read_tokens"):
+                    steps += 1
+                t = obj.get("type")
+                if t == "USER_INPUT" and obj.get("content"):
+                    cleaned = _clean_user_text(obj["content"], 160)
+                    if cleaned:
+                        user_msgs.append(cleaned)
+                elif t == "PLANNER_RESPONSE" and obj.get("content"):
+                    cleaned = _clean_user_text(obj["content"], 260)
+                    if cleaned:
+                        last_assistant = cleaned
+    except OSError as exc:
+        return {"ok": False, "cid": cid, "error": f"Failed to read transcript: {exc}"}
 
-    goal = user_msgs[0] if user_msgs else f"Session {cid[:8]}"
-    recent_asks = user_msgs[-3:] if len(user_msgs) > 1 else user_msgs
+    goal = _redact_secrets(user_msgs[0]) if user_msgs else f"Session {cid[:8]}"
+    recent_asks = [_redact_secrets(m) for m in user_msgs[1:][-3:]] if len(user_msgs) > 1 else []
+    safe_assistant = _redact_secrets(last_assistant) if last_assistant else ""
 
     if lang == "zh":
         lines = [
             f"【精簡交接｜從舊對話 {cid[:8]} 另開乾淨工作階段（原 {steps} 步）】",
             f"- 初始目標：{goal}",
-            "- 最近指令：",
         ]
-        for msg in recent_asks:
-            lines.append(f"  * {msg}")
-        if last_assistant:
-            lines.append(f"- 上次最後結論摘要：{last_assistant}")
+        if recent_asks:
+            lines.append("- 最近指令：")
+            for msg in recent_asks:
+                lines.append(f"  * {msg}")
+        if safe_assistant:
+            lines.append(f"- 上次最後結論摘要：{safe_assistant}")
         lines.append("- 請從這個乾淨的上下文直接接續下一步，不需要重讀過往長紀錄。")
     else:
         lines = [
             f"[Smart Handoff | Continuing from session {cid[:8]} ({steps} steps)]",
             f"- Original Goal: {goal}",
-            "- Latest User Requests:",
         ]
-        for msg in recent_asks:
-            lines.append(f"  * {msg}")
-        if last_assistant:
-            lines.append(f"- Last Assistant Summary: {last_assistant}")
+        if recent_asks:
+            lines.append("- Latest User Requests:")
+            for msg in recent_asks:
+                lines.append(f"  * {msg}")
+        if safe_assistant:
+            lines.append(f"- Last Assistant Summary: {safe_assistant}")
         lines.append("- Continue directly from this clean context without re-reading historical logs.")
 
     return {"ok": True, "cid": cid, "prompt": "\n".join(lines)}
@@ -522,9 +717,10 @@ def build_handoff_prompt(
 
 def build_demo_report(days: int = 7) -> dict[str, Any]:
     """100% synthetic, privacy-safe dataset for screenshots, demo videos, and instant previews."""
+    days = max(1, min(int(days or 7), 30))
     now = datetime.now().astimezone()
-    day_keys = [(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(6, -1, -1)]
-    sample_daily = [
+    day_keys = [(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days - 1, -1, -1)]
+    base_pattern = [
         (14_200_000, 148_000_000, 1_120_000, 920, 91.2),
         (9_800_000, 94_500_000, 740_000, 540, 90.6),
         (4_100_000, 48_200_000, 310_000, 260, 92.2),
@@ -534,7 +730,11 @@ def build_demo_report(days: int = 7) -> dict[str, Any]:
         (1_380_000, 9_420_000, 118_000, 94, 87.2),
     ]
     daily = []
-    for d, (it, ct, ot, st, hr) in zip(day_keys, sample_daily):
+    for idx, d in enumerate(day_keys):
+        if idx == len(day_keys) - 1:
+            it, ct, ot, st, hr = base_pattern[-1]
+        else:
+            it, ct, ot, st, hr = base_pattern[idx % (len(base_pattern) - 1)]
         daily.append(
             {
                 "date": d[5:],
@@ -548,31 +748,64 @@ def build_demo_report(days: int = 7) -> dict[str, Any]:
             }
         )
 
+    p_in = sum(d["in"] for d in daily)
+    p_cache = sum(d["cache"] for d in daily)
+    p_out = sum(d["out"] for d in daily)
+    p_steps = sum(d["steps"] for d in daily)
+    p_net = p_in + p_out
+    marathon_net = round(p_net * 0.614)
+    marathon_share_pct = round((marathon_net / max(p_net, 1)) * 100.0, 1)
+
+    models_list = [
+        {"model": "Gemini 4 Neon (Extra High)", "in": round(p_in * 0.49), "cache": round(p_cache * 0.55), "out": round(p_out * 0.55), "steps": round(p_steps * 0.44)},
+        {"model": "Gemini 4 Hydrogen Tiered (High)", "in": round(p_in * 0.42), "cache": round(p_cache * 0.37), "out": round(p_out * 0.39), "steps": round(p_steps * 0.47)},
+        {"model": "Gemini 4 Neon (Medium)", "in": round(p_in * 0.06), "cache": round(p_cache * 0.05), "out": round(p_out * 0.04), "steps": round(p_steps * 0.06)},
+        {"model": "Claude Opus (High)", "in": round(p_in * 0.03), "cache": round(p_cache * 0.03), "out": round(p_out * 0.02), "steps": round(p_steps * 0.03)},
+    ]
+    demo_models_map = {m["model"]: m for m in models_list}
+    effort_breakdown = _compute_effort_breakdown(demo_models_map)
+
+    turn_overhead = 11_436
+    thinking_ratio = 3.4
+    total_swaps = 14
+    total_media = 3_420
+    leak_count = 3
+    score = _compute_health_score(
+        marathon_share_pct=marathon_share_pct,
+        total_swaps=total_swaps,
+        total_media=total_media,
+        leak_count=leak_count,
+        turn_overhead=turn_overhead,
+        thinking_ratio=thinking_ratio,
+        total_convs=148,
+    )
+
+    last_d = daily[-1]
     return {
         "demo": True,
         "days": days,
         "updated_at": now.strftime("%Y-%m-%d %H:%M:%S"),
-        "health_score": 42,
+        "health_score": score,
         "total_conversations": 148,
-        "today": {"in": 1_380_000, "cache": 9_420_000, "out": 118_000, "steps": 94},
-        "period": {"in": 115_180_000, "cache": 1_240_120_000, "out": 9_338_000, "steps": 7_324},
+        "today": {"in": last_d["in"], "cache": last_d["cache"], "out": last_d["out"], "steps": last_d["steps"]},
+        "period": {"in": p_in, "cache": p_cache, "out": p_out, "steps": p_steps},
         "daily": daily,
         "culprits": {
             "marathon": {
                 "count": 8,
                 "total_convs": 148,
-                "net_tokens": 76_400_000,
-                "share_pct": 61.4,
+                "net_tokens": marathon_net,
+                "share_pct": marathon_share_pct,
                 "severity": "high",
             },
             "model_swap": {
-                "swaps": 14,
+                "swaps": total_swaps,
                 "wasted_input_tokens": 4_850_000,
                 "severity": "high",
             },
             "media_subagent": {
-                "total_media": 3_420,
-                "leak_count": 3,
+                "total_media": total_media,
+                "leak_count": leak_count,
                 "top_leak_id": "demo-sub",
                 "top_leak_media": 2_840,
                 "top_leak_hit_rate": 43.2,
@@ -582,8 +815,8 @@ def build_demo_report(days: int = 7) -> dict[str, Any]:
                 "gemini_md_bytes": 9_200,
                 "plugin_count": 16,
                 "skill_count": 18,
-                "estimated_turn_overhead": 11_436,
-                "thinking_ratio": 3.4,
+                "estimated_turn_overhead": turn_overhead,
+                "thinking_ratio": thinking_ratio,
                 "severity": "high",
             },
         },
@@ -599,6 +832,7 @@ def build_demo_report(days: int = 7) -> dict[str, Any]:
                 "out": 980_000,
                 "net": 13_380_000,
                 "steps": 482,
+                "lifetime_steps": 482,
                 "max_ctx": 524_000,
                 "media": 24,
                 "hit_rate": 91.9,
@@ -616,6 +850,7 @@ def build_demo_report(days: int = 7) -> dict[str, Any]:
                 "out": 410_000,
                 "net": 9_330_000,
                 "steps": 318,
+                "lifetime_steps": 318,
                 "max_ctx": 88_000,
                 "media": 2_840,
                 "hit_rate": 43.2,
@@ -633,6 +868,7 @@ def build_demo_report(days: int = 7) -> dict[str, Any]:
                 "out": 28_000,
                 "net": 340_000,
                 "steps": 26,
+                "lifetime_steps": 26,
                 "max_ctx": 74_000,
                 "media": 4,
                 "hit_rate": 87.5,
@@ -650,6 +886,7 @@ def build_demo_report(days: int = 7) -> dict[str, Any]:
                 "out": 19_000,
                 "net": 204_000,
                 "steps": 18,
+                "lifetime_steps": 18,
                 "max_ctx": 58_000,
                 "media": 2,
                 "hit_rate": 89.9,
@@ -657,10 +894,6 @@ def build_demo_report(days: int = 7) -> dict[str, Any]:
                 "is_red": False,
             },
         ],
-        "models": [
-            {"model": "Gemini 4 Neon (Extra High)", "in": 56_400_000, "cache": 680_000_000, "out": 5_120_000, "steps": 3_240},
-            {"model": "Gemini 4 Hydrogen Tiered (High)", "in": 48_100_000, "cache": 462_000_000, "out": 3_620_000, "steps": 3_410},
-            {"model": "Gemini 4 Neon (Medium)", "in": 6_800_000, "cache": 59_000_000, "out": 410_000, "steps": 420},
-            {"model": "Claude Opus (High)", "in": 3_880_000, "cache": 39_120_000, "out": 188_000, "steps": 254},
-        ],
+        "models": models_list,
+        "effort_breakdown": effort_breakdown,
     }

@@ -2,64 +2,77 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import io
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "server"))
 
 import autopsy  # noqa: E402
+import server  # noqa: E402
 
 
 class TestAutopsyEngine(unittest.TestCase):
     def setUp(self) -> None:
         autopsy._CACHE.clear()
 
-    def test_demo_report_structure(self) -> None:
-        r = autopsy.load_autopsy_report(days=7, demo=True)
+    def test_01_demo_report_structure_and_dynamic_days(self) -> None:
+        r = autopsy.load_autopsy_report(days=14, demo=True)
         self.assertTrue(r["demo"])
-        self.assertEqual(len(r["daily"]), 7)
+        self.assertEqual(r["days"], 14)
+        self.assertEqual(len(r["daily"]), 14)
+        self.assertIsNotNone(r["health_score"])
+        self.assertGreaterEqual(r["health_score"], 0)
+        self.assertLessEqual(r["health_score"], 100)
         self.assertIn("marathon", r["culprits"])
         self.assertIn("model_swap", r["culprits"])
         self.assertIn("media_subagent", r["culprits"])
         self.assertIn("config_thinking", r["culprits"])
+        self.assertTrue(r["effort_breakdown"])
+        self.assertEqual(r["effort_breakdown"][0]["tier"], "Extra High")
         self.assertTrue(any(s["is_red"] for s in r["recent"]))
 
-    def test_four_culprits_detection_on_synthetic_transcripts(self) -> None:
+        ho_main = autopsy.build_handoff_prompt("demo-001", demo=True, lang="en")
+        ho_sub = autopsy.build_handoff_prompt("demo-sub", demo=True, lang="en")
+        self.assertTrue(ho_main["ok"] and ho_sub["ok"])
+        self.assertIn("524K ctx", ho_main["prompt"])
+        self.assertIn("demo-sub", ho_sub["prompt"])
+        self.assertNotEqual(ho_main["prompt"], ho_sub["prompt"])
+
+    def test_02_four_culprits_and_effort_breakdown_on_synthetic_transcripts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             gdir = Path(tmp)
-            # Create config overhead fixtures
             (gdir / "GEMINI.md").write_text("x" * 6000, encoding="utf-8")
             (gdir / "config" / "plugins" / "p1").mkdir(parents=True)
-            (gdir / "config" / "plugins" / "p2").mkdir(parents=True)
+            (gdir / "config" / "plugins" / ".hidden").mkdir(parents=True)
             (gdir / "config" / "skills" / "s1").mkdir(parents=True)
 
             now_iso = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
-            # Conv 1: Marathon (>=200K ctx) + mid-session model swap waste
             c1_log = gdir / "antigravity" / "brain" / "conv1111-aaaa" / ".system_generated" / "logs" / "transcript.jsonl"
             c1_log.parent.mkdir(parents=True)
             c1_rows = [
                 {"type": "USER_INPUT", "content": "<USER_REQUEST>Refactor billing service</USER_REQUEST>", "created_at": now_iso},
                 {"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-xhigh", "input_tokens": 120000, "cache_read_tokens": 110000, "output_tokens": 2000, "thinking": "t" * 4000, "content": "ok" * 500, "created_at": now_iso},
-                # Swap model at >=100K ctx -> uncached input spike
                 {"type": "PLANNER_RESPONSE", "model": "claude-opus-high", "input_tokens": 90000, "cache_read_tokens": 10000, "output_tokens": 1500, "thinking": "t" * 2000, "content": "done", "created_at": now_iso},
             ]
             c1_log.write_text("\n".join(json.dumps(x) for x in c1_rows), encoding="utf-8")
 
-            # Conv 2: Runaway subagent with 250 media and low cache hit rate
             c2_log = gdir / "antigravity" / "brain" / "sub2222-bbbb" / ".system_generated" / "logs" / "transcript.jsonl"
             c2_log.parent.mkdir(parents=True)
             c2_rows = [
                 {
                     "type": "PLANNER_RESPONSE",
-                    "model": "gemini-4-hydrogen-high",
+                    "model": "gemini-4-hydrogen-medium",
                     "input_tokens": 40000,
                     "cache_read_tokens": 10000,
                     "output_tokens": 500,
@@ -76,21 +89,159 @@ class TestAutopsyEngine(unittest.TestCase):
             self.assertEqual(rep["culprits"]["model_swap"]["wasted_input_tokens"], 90000)
             self.assertEqual(rep["culprits"]["media_subagent"]["total_media"], 250)
             self.assertEqual(rep["culprits"]["media_subagent"]["top_leak_media"], 250)
-            self.assertEqual(rep["culprits"]["config_thinking"]["plugin_count"], 2)
+            self.assertEqual(rep["culprits"]["config_thinking"]["plugin_count"], 1)
             self.assertEqual(rep["culprits"]["config_thinking"]["skill_count"], 1)
             self.assertGreater(rep["culprits"]["config_thinking"]["thinking_ratio"], 1.0)
+            self.assertEqual(rep["effort_breakdown"][0]["tier"], "Extra High")
+            self.assertEqual(rep["recent"][0]["swap_count"], 1)
 
-            # Handoff prompt generation & path traversal guard
-            ok_ho = autopsy.build_handoff_prompt("conv1111-aaaa", gemini_dir=gdir, lang="en")
-            self.assertTrue(ok_ho["ok"])
-            self.assertIn("Refactor billing service", ok_ho["prompt"])
+    def test_03_b4_cross_week_isolation_and_day_plus_one_exclusion(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gdir = Path(tmp)
+            tz = datetime.now().astimezone().tzinfo or timezone.utc
+            now = datetime.now(tz)
+            now_iso = now.isoformat()
+            old_iso = (now - timedelta(days=20)).isoformat()
+            day_plus_one = now - timedelta(days=7)
 
-            bad_ho = autopsy.build_handoff_prompt("../../etc/passwd", gemini_dir=gdir, lang="en")
-            self.assertFalse(bad_ho["ok"])
+            # 20-day-old 80M marathon touched today with just 5,000 tokens
+            c_old_mar = gdir / "antigravity" / "brain" / "marold-1111" / ".system_generated" / "logs" / "transcript.jsonl"
+            c_old_mar.parent.mkdir(parents=True)
+            rows = [
+                {"type": "USER_INPUT", "content": "Old huge task", "created_at": old_iso},
+                {"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-xhigh", "input_tokens": 79_000_000, "cache_read_tokens": 1_000_000, "output_tokens": 1_000_000, "media": [{"m": 1}] * 100, "created_at": old_iso},
+                {"type": "PLANNER_RESPONSE", "model": "claude-opus-high", "input_tokens": 4_500, "cache_read_tokens": 500, "output_tokens": 500, "created_at": now_iso},
+            ]
+            c_old_mar.write_text("\n".join(json.dumps(x) for x in rows), encoding="utf-8")
+
+            # Conversation exclusively on day+(days) (outside 7-day calendar window)
+            c_day8 = gdir / "antigravity" / "brain" / "day8old-2222" / ".system_generated" / "logs" / "transcript.jsonl"
+            c_day8.parent.mkdir(parents=True)
+            c_day8.write_text(
+                json.dumps({"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-high", "input_tokens": 999_000, "output_tokens": 1_000, "created_at": day_plus_one.isoformat()}),
+                encoding="utf-8",
+            )
+            os.utime(c_day8, (day_plus_one.timestamp(), day_plus_one.timestamp()))
+
+            rep = autopsy.load_autopsy_report(days=7, gemini_dir=gdir, demo=False)
+            period_net = rep["period"]["in"] + rep["period"]["out"]
+            self.assertEqual(period_net, 5_000)
+            self.assertEqual(rep["culprits"]["marathon"]["net_tokens"], 5_000)
+            self.assertEqual(rep["culprits"]["marathon"]["share_pct"], 100.0)
+            self.assertEqual(rep["culprits"]["model_swap"]["swaps"], 0)
+            self.assertEqual(rep["culprits"]["media_subagent"]["total_media"], 0)
+            self.assertEqual(rep["total_conversations"], 1)
+
+    def test_04_m2_rfc3339nano_timestamps_parsed_to_exact_day(self) -> None:
+        tz = timezone.utc
+        day = autopsy._parse_iso_day("2026-12-05T10:15:30.123456789Z", tz, "1999-01-01")
+        self.assertEqual(day, "2026-12-05")
+        day2 = autopsy._parse_iso_day("2026-12-04T23:59:59.1Z", tz, "1999-01-01")
+        self.assertEqual(day2, "2026-12-04")
+
+    def test_05_b3_secret_redaction_and_handoff_no_goal_duplication(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gdir = Path(tmp)
+            now_iso = datetime.now(timezone.utc).isoformat()
+            log = gdir / "antigravity" / "brain" / "sec123-aaaa" / ".system_generated" / "logs" / "transcript.jsonl"
+            log.parent.mkdir(parents=True)
+            leaked_sk = "sk-" + "1234567890abcdef123456"
+            leaked_gh = "ghp_" + "AbCdEfGhIjKlMnOpQrStUvWx"
+            leaked_user = "C:\\" + "Users\\alice\\secret.env"
+            rows = [
+                {"type": "USER_INPUT", "content": f"Check key {leaked_sk} at {leaked_user}", "created_at": now_iso},
+                {"type": "USER_INPUT", "content": f"Also rotate {leaked_gh}", "created_at": now_iso},
+                {"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-medium", "input_tokens": 500, "output_tokens": 100, "content": f"Bearer tok_{'x' * 20} rotated", "created_at": now_iso},
+            ]
+            log.write_text("\n".join(json.dumps(x) for x in rows), encoding="utf-8")
+
+            rep = autopsy.load_autopsy_report(days=7, gemini_dir=gdir, demo=False)
+            self.assertNotIn(leaked_sk, rep["recent"][0]["title"])
+            self.assertIn("[REDACTED]", rep["recent"][0]["title"])
+
+            ho = autopsy.build_handoff_prompt("sec123-aaaa", gemini_dir=gdir, lang="en")
+            self.assertTrue(ho["ok"])
+            self.assertNotIn(leaked_sk, ho["prompt"])
+            self.assertNotIn(leaked_gh, ho["prompt"])
+            self.assertNotIn("alice", ho["prompt"])
+            self.assertEqual(ho["prompt"].count("Check key [REDACTED]"), 1)
+
+    def test_06_m7_traversal_newline_and_symlink_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gdir = Path(tmp)
+            brain = gdir / "antigravity" / "brain"
+            brain.mkdir(parents=True)
+            outside = Path(tmp) / "outside_secret.jsonl"
+            outside.write_text(json.dumps({"type": "USER_INPUT", "content": "TOP_SECRET"}), encoding="utf-8")
+
+            self.assertFalse(autopsy.build_handoff_prompt("../../etc/passwd", gemini_dir=gdir)["ok"])
+            self.assertFalse(autopsy.build_handoff_prompt("validid1\n", gemini_dir=gdir)["ok"])
+            # Live mode must NOT serve demo data even if cid starts with demo-
+            self.assertFalse(autopsy.build_handoff_prompt("demo-001", gemini_dir=gdir, demo=False)["ok"])
+
+            sym_dir = brain / "symconv1" / ".system_generated" / "logs"
+            sym_dir.mkdir(parents=True)
+            sym_log = sym_dir / "transcript.jsonl"
+            try:
+                sym_log.symlink_to(outside)
+            except OSError:
+                self.skipTest("OS/user lacks symlink privilege")
+            res = autopsy.build_handoff_prompt("symconv1", gemini_dir=gdir)
+            self.assertFalse(res["ok"])
+
+    def test_07_m4_empty_brain_and_zero_output_thinking_guard(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gdir = Path(tmp)
+            empty_rep = autopsy.load_autopsy_report(days=7, gemini_dir=gdir, demo=False)
+            self.assertIsNone(empty_rep["health_score"])
+            self.assertEqual(empty_rep["total_conversations"], 0)
+
+            now_iso = datetime.now(timezone.utc).isoformat()
+            t_log = gdir / "antigravity" / "brain" / "think0-aaaa" / ".system_generated" / "logs" / "transcript.jsonl"
+            t_log.parent.mkdir(parents=True)
+            t_log.write_text(
+                json.dumps({"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-high", "input_tokens": 1000, "output_tokens": 50, "thinking": "x" * 10000, "content": "", "created_at": now_iso}),
+                encoding="utf-8",
+            )
+            rep = autopsy.load_autopsy_report(days=7, gemini_dir=gdir, demo=False)
+            self.assertEqual(rep["culprits"]["config_thinking"]["thinking_ratio"], 0.0)
+
+    def test_08_m5_m3_zero_media_subagent_leak_and_heavy_priority(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gdir = Path(tmp)
+            now = datetime.now(timezone.utc)
+            now_iso = now.isoformat()
+
+            # Older heavy red subagent (0 media, 15 steps, <60% cache)
+            sub_log = gdir / "antigravity" / "brain" / "leaksub1" / ".system_generated" / "logs" / "transcript.jsonl"
+            sub_log.parent.mkdir(parents=True)
+            sub_rows = [
+                {"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-high", "input_tokens": 20000, "cache_read_tokens": 5000, "output_tokens": 200, "created_at": now_iso}
+                for _ in range(12)
+            ]
+            sub_log.write_text("\n".join(json.dumps(x) for x in sub_rows), encoding="utf-8")
+            old_ts = (now - timedelta(hours=10)).timestamp()
+            os.utime(sub_log, (old_ts, old_ts))
+
+            # 12 newer tiny sessions
+            for i in range(12):
+                s_log = gdir / "antigravity" / "brain" / f"tinysess-{i:02d}" / ".system_generated" / "logs" / "transcript.jsonl"
+                s_log.parent.mkdir(parents=True)
+                s_log.write_text(
+                    json.dumps({"type": "USER_INPUT", "content": f"Tiny {i}", "created_at": now_iso}) + "\n"
+                    + json.dumps({"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-medium", "input_tokens": 100, "output_tokens": 20, "created_at": now_iso}),
+                    encoding="utf-8",
+                )
+
+            rep = autopsy.load_autopsy_report(days=7, gemini_dir=gdir, demo=False)
+            self.assertEqual(rep["culprits"]["media_subagent"]["severity"], "med")
+            self.assertEqual(rep["culprits"]["media_subagent"]["leak_count"], 1)
+            self.assertEqual(rep["culprits"]["media_subagent"]["top_leak_id"], "leaksub1")
+            self.assertEqual(rep["recent"][0]["cid"], "leaksub1")
 
 
 class TestMcpProtocolAndSecurity(unittest.TestCase):
-    def test_mcp_stdio_demo_roundtrip(self) -> None:
+    def test_09_b2_demo_preserved_when_omitted_or_none_and_cli_roundtrip(self) -> None:
         srv = ROOT / "server" / "server.py"
         reqs = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}},
@@ -99,7 +250,8 @@ class TestMcpProtocolAndSecurity(unittest.TestCase):
             {"jsonrpc": "2.0", "id": 3, "method": "resources/list", "params": {}},
             {"jsonrpc": "2.0", "id": 4, "method": "resources/read", "params": {"uri": "ui://antigravity-token-autopsy/app.html"}},
             {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "open_autopsy", "arguments": {}}},
-            {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "generate_handoff_prompt", "arguments": {"cid": "demo-001", "lang": "zh"}}},
+            {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "refresh_autopsy", "arguments": {"days": 7}}},
+            {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "generate_handoff_prompt", "arguments": {"cid": "demo-sub", "lang": "zh"}}},
         ]
         inp = ("\n".join(json.dumps(r) for r in reqs) + "\n").encode("utf-8")
         proc = subprocess.run([sys.executable, str(srv), "--demo"], input=inp, capture_output=True, timeout=15)
@@ -113,10 +265,41 @@ class TestMcpProtocolAndSecurity(unittest.TestCase):
         self.assertGreater(len(html_text), 5000)
         self.assertLess(len(html_text), 10 * 1024 * 1024)
         self.assertTrue(by_id[5]["result"]["structuredContent"]["demo"])
-        self.assertTrue(by_id[6]["result"]["structuredContent"]["ok"])
+        self.assertTrue(by_id[6]["result"]["structuredContent"]["demo"])
+        self.assertTrue(by_id[7]["result"]["structuredContent"]["ok"])
+        self.assertIn("demo-sub", by_id[7]["result"]["structuredContent"]["prompt"])
 
-    def test_static_security_zero_network_and_no_local_paths(self) -> None:
-        forbidden_net = re.compile(r"\b(urllib|requests|httpx|aiohttp|http\.client|socket)\b")
+        # Explicit None must preserve default_demo=True
+        res_none = server.handle_request({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "refresh_autopsy", "arguments": {"days": 7, "demo": None}}}, default_demo=True)
+        self.assertTrue(res_none["result"]["structuredContent"]["demo"])
+
+    def test_10_b5_server_main_callable_and_jsonrpc_error_resilience(self) -> None:
+        raw_in = b"".join([
+            b"{bad json\n",
+            b"[]\n",
+            json.dumps({"jsonrpc": "2.0", "id": 10, "method": "tools/list", "params": "bad"}).encode("utf-8") + b"\n",
+            json.dumps({"jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": {"name": "open_autopsy", "arguments": {"days": "7d"}}}).encode("utf-8") + b"\n",
+            json.dumps({"jsonrpc": "2.0", "id": 12, "method": "ping", "params": {}}).encode("utf-8") + b"\n",
+        ])
+
+        class FakeStd:
+            def __init__(self, data: bytes = b"") -> None:
+                self.buffer = io.BytesIO(data)
+
+        fake_out = FakeStd()
+        with mock.patch.object(sys, "stdin", FakeStd(raw_in)), mock.patch.object(sys, "stdout", fake_out):
+            server.main(["--demo"])
+
+        lines = [json.loads(ln) for ln in fake_out.buffer.getvalue().decode("utf-8").splitlines() if ln.strip()]
+        self.assertEqual(lines[0]["error"]["code"], -32700)
+        self.assertEqual(lines[1]["error"]["code"], -32600)
+        self.assertEqual(lines[2]["error"]["code"], -32602)
+        self.assertEqual(lines[3]["error"]["code"], -32602)
+        self.assertEqual(lines[4], {"jsonrpc": "2.0", "id": 12, "result": {}})
+
+    def test_11_b6_m7_static_security_zero_network_and_no_local_paths(self) -> None:
+        forbidden_net = re.compile(r"\b(urllib|requests|httpx|aiohttp|http\.client|socket|subprocess|webbrowser)\b")
+        forbidden_ui_net = re.compile(r"(?:\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|https?://)", re.IGNORECASE)
         forbidden_paths = re.compile(r"(C:\\Users\\|/home/antigravity/|/workspace/|gen-lang-client-)")
         for path in ROOT.rglob("*"):
             if not path.is_file() or ".git" in path.parts or "__pycache__" in path.parts:
@@ -125,7 +308,9 @@ class TestMcpProtocolAndSecurity(unittest.TestCase):
                 continue
             txt = path.read_text(encoding="utf-8", errors="replace")
             if path.suffix == ".py":
-                self.assertIsNone(forbidden_net.search(txt), f"Network import found in {path}")
+                self.assertIsNone(forbidden_net.search(txt), f"Network/shell import found in {path}")
+            if path.name == "app.html":
+                self.assertIsNone(forbidden_ui_net.search(txt), f"External/network call found in {path}")
             self.assertIsNone(forbidden_paths.search(txt), f"Hardcoded private path/ID found in {path}")
 
 

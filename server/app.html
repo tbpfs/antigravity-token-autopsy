@@ -11,13 +11,29 @@
     --bg3: var(--color-background-tertiary, #242434);
     --fg: var(--color-text-primary, #eef0f6);
     --fg2: var(--color-text-secondary, #9ca3af);
-    --border: var(--color-border-primary, rgba(255,255,255,0.12));
+    --border: var(--color-border-primary, rgba(255,255,255,0.14));
     --accent: #a855f7;
-    --cyan: #38bdf8;
-    --ok: #22c55e;
+    --accent-fg: var(--color-text-info, #d8b4fe);
+    --cyan: #0284c7;
+    --cyan-fg: #38bdf8;
+    --ok: #16a34a;
+    --ok-fg: #22c55e;
     --warn: #f59e0b;
     --err: #fb7185;
+    --err-fg: var(--color-text-danger, #fecdd3);
     --font: var(--font-sans, "Segoe UI", system-ui, -apple-system, sans-serif);
+  }
+  [data-theme="light"] {
+    --bg: var(--color-background-primary, #f8fafc);
+    --bg2: var(--color-background-secondary, #ffffff);
+    --bg3: var(--color-background-tertiary, #f1f5f9);
+    --fg: var(--color-text-primary, #0f172a);
+    --fg2: var(--color-text-secondary, #475569);
+    --border: var(--color-border-primary, rgba(15,23,42,0.14));
+    --accent-fg: #7e22ce;
+    --cyan-fg: #0369a1;
+    --ok-fg: #15803d;
+    --err-fg: #be123c;
   }
   * { box-sizing: border-box; }
   body {
@@ -28,6 +44,10 @@
     font-family: var(--font);
     font-size: 12.5px;
     line-height: 1.45;
+  }
+  .wrap { width: 100%; }
+  @media (min-width: 780px) {
+    .wrap { max-width: 1080px; margin: 0 auto; }
   }
   .header {
     display: flex;
@@ -44,7 +64,7 @@
     align-items: center;
     gap: 6px;
   }
-  .controls { display: flex; gap: 5px; align-items: center; }
+  .controls { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
   button {
     background: var(--bg3);
     color: var(--fg);
@@ -56,9 +76,10 @@
     white-space: nowrap;
   }
   button:hover { border-color: var(--accent); }
+  button:focus-visible { outline: 2px solid var(--cyan-fg); outline-offset: 1px; }
   button:disabled { opacity: 0.5; cursor: not-allowed; }
   button.primary { background: var(--accent); color: #fff; border-color: transparent; }
-  button.demo-on { background: rgba(56,189,248,0.2); border-color: var(--cyan); color: var(--cyan); }
+  button.demo-on { background: rgba(56,189,248,0.18); border-color: var(--cyan-fg); color: var(--cyan-fg); font-weight: 600; }
   .hero {
     display: grid;
     grid-template-columns: 88px 1fr;
@@ -78,14 +99,19 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    border: 3px solid var(--ok);
+    border: 3px solid var(--ok-fg);
     background: var(--bg3);
   }
   .score-ring.med { border-color: var(--warn); }
   .score-ring.high { border-color: var(--err); }
+  .score-ring.none { border-color: var(--border); }
   .score-num { font-size: 22px; font-weight: 800; line-height: 1; }
   .score-lbl { font-size: 10px; color: var(--fg2); margin-top: 2px; }
   .hero-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  @media (max-width: 320px) {
+    .hero { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+    .hero-kpis { grid-template-columns: 1fr; width: 100%; }
+  }
   .kpi-box { background: var(--bg3); border-radius: 7px; padding: 6px 8px; }
   .kpi-lbl { font-size: 10.5px; color: var(--fg2); }
   .kpi-val { font-size: 14px; font-weight: 700; }
@@ -97,6 +123,7 @@
     margin-bottom: 10px;
     border-bottom: 1px solid var(--border);
     padding-bottom: 6px;
+    flex-wrap: wrap;
   }
   .tab {
     background: transparent;
@@ -114,26 +141,29 @@
     gap: 7px;
     margin-bottom: 10px;
   }
+  @media (min-width: 780px) {
+    .culprit-grid { grid-template-columns: repeat(4, 1fr); }
+  }
   @media (max-width: 340px) {
     .culprit-grid { grid-template-columns: 1fr; }
   }
   .culprit {
     background: var(--bg2);
     border: 1px solid var(--border);
-    border-left: 3px solid var(--ok);
+    border-left: 3px solid var(--ok-fg);
     border-radius: 8px;
     padding: 8px 9px;
   }
   .culprit.med { border-left-color: var(--warn); }
   .culprit.high {
     border-left-color: var(--err);
-    background: linear-gradient(135deg, rgba(251,113,133,0.08), var(--bg2) 65%);
+    background: linear-gradient(135deg, rgba(251,113,133,0.10), var(--bg2) 65%);
   }
   .c-head { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
   .c-title { font-size: 11.5px; font-weight: 700; }
   .c-metric { font-size: 16px; font-weight: 800; margin: 3px 0 2px; }
   .c-desc { font-size: 10.5px; color: var(--fg2); }
-  .c-fix { font-size: 10.5px; color: var(--cyan); margin-top: 4px; }
+  .c-fix { font-size: 10.5px; color: var(--cyan-fg); margin-top: 4px; }
 
   .chart-card {
     background: var(--bg2);
@@ -142,7 +172,7 @@
     padding: 9px 10px;
     margin-bottom: 10px;
   }
-  .chart-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .chart-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; flex-wrap: wrap; }
   .chart-title { font-size: 12px; font-weight: 700; }
   .chart-tip { font-size: 11px; color: var(--fg2); min-height: 16px; margin-bottom: 4px; }
   .chart-legend { display: flex; gap: 10px; font-size: 10px; color: var(--fg2); margin-top: 4px; flex-wrap: wrap; }
@@ -163,13 +193,21 @@
   .card-title { font-weight: 700; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; font-size: 10.5px; color: var(--fg2); }
   .pill { padding: 1px 6px; border-radius: 4px; background: var(--bg3); border: 1px solid var(--border); }
-  .pill.danger { color: #fecdd3; background: rgba(251,113,133,0.22); border-color: rgba(251,113,133,0.65); font-weight: 700; }
-  .pill.clean { color: var(--ok); border-color: rgba(34,197,94,0.4); }
-  .pill.accent { color: #d8b4fe; border-color: rgba(168,85,247,0.4); }
-  .pill.cyan { color: var(--cyan); border-color: rgba(56,189,248,0.4); }
+  .pill.danger { color: var(--err-fg); background: rgba(251,113,133,0.18); border-color: rgba(251,113,133,0.65); font-weight: 700; }
+  .pill.clean { color: var(--ok-fg); border-color: rgba(34,197,94,0.45); }
+  .pill.accent { color: var(--accent-fg); border-color: rgba(168,85,247,0.45); }
+  .pill.cyan { color: var(--cyan-fg); border-color: rgba(56,189,248,0.45); }
   .bar-track { height: 4px; border-radius: 999px; background: var(--bg3); overflow: hidden; margin-top: 6px; }
-  .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--cyan)); }
+  .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--cyan-fg)); }
   .actions { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
+  .effort-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .effort-row { display: grid; grid-template-columns: 92px 1fr 78px; align-items: center; gap: 8px; margin-top: 5px; font-size: 11px; }
   .handoff-toast {
     background: rgba(56,189,248,0.12);
     border: 1px solid rgba(56,189,248,0.5);
@@ -178,19 +216,25 @@
     margin-bottom: 10px;
     display: none;
   }
+  .handoff-toast.err {
+    background: rgba(251,113,133,0.14);
+    border-color: rgba(251,113,133,0.65);
+  }
+  .toast-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .toast-acts { display: flex; gap: 5px; align-items: center; }
   .handoff-toast pre {
     margin: 6px 0 0;
     white-space: pre-wrap;
     font-family: ui-monospace, Consolas, monospace;
     font-size: 11px;
-    max-height: 130px;
+    max-height: 145px;
     overflow: auto;
     color: var(--fg);
   }
   .demo-banner {
     background: rgba(56,189,248,0.14);
     border: 1px solid rgba(56,189,248,0.45);
-    color: var(--cyan);
+    color: var(--cyan-fg);
     border-radius: 7px;
     padding: 5px 9px;
     font-size: 11px;
@@ -201,17 +245,19 @@
 </style>
 </head>
 <body>
+<div class="wrap">
   <div class="header">
     <div class="title">🔬 <span id="appTitle">Token Autopsy</span></div>
     <div class="controls">
+      <button id="btnShare" title="Copy anonymized 4-culprit summary">📤</button>
       <button id="btnDemo" title="Toggle synthetic privacy-safe demo data">Demo</button>
       <button id="btnLang">繁中</button>
-      <button id="btnRefresh" class="primary">↻</button>
+      <button id="btnRefresh" class="primary" title="Refresh">↻</button>
     </div>
   </div>
 
   <div id="demoBanner" class="demo-banner"></div>
-  <div id="handoffToast" class="handoff-toast"></div>
+  <div id="handoffToast" class="handoff-toast" role="status" aria-live="polite"></div>
 
   <div class="hero">
     <div id="scoreRing" class="score-ring">
@@ -232,10 +278,10 @@
     </div>
   </div>
 
-  <div class="tabs">
-    <button class="tab active" data-tab="autopsy" id="tabAutopsy">🔍 4 Culprits</button>
-    <button class="tab" data-tab="sessions" id="tabSessions">🔥 Heavy Sessions</button>
-    <button class="tab" data-tab="models" id="tabModels">🤖 Models</button>
+  <div class="tabs" role="tablist">
+    <button class="tab active" role="tab" aria-selected="true" data-tab="autopsy" id="tabAutopsy">🔍 4 Culprits</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="sessions" id="tabSessions">🔥 Heavy Sessions</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="models" id="tabModels">🤖 Models</button>
   </div>
 
   <div id="panelAutopsy">
@@ -262,8 +308,10 @@
   </div>
 
   <div id="panelModels" style="display:none;">
+    <div id="effortBox"></div>
     <div id="modelList" class="list"><div class="empty">Loading...</div></div>
   </div>
+</div>
 
 <script>
 (() => {
@@ -271,14 +319,15 @@
     en: {
       title: "Token Autopsy",
       langBtn: "繁中",
+      shareBtn: "📤 Share",
       demoBanner: "🧪 DEMO MODE — 100% synthetic data for safe screenshots & videos.",
       health: "Health",
       today: "Today",
-      week: "Last 7 Days",
+      week: (d) => `Last ${d} Days`,
       tabAutopsy: "🔍 4 Culprits",
       tabSessions: "🔥 Heavy Sessions",
       tabModels: "🤖 Models",
-      chartTitle: "📈 7-Day Daily Trend",
+      chartTitle: (d) => `📈 ${d}-Day Daily Trend`,
       lineSteps: "Steps",
       lineRate: "Cache %",
       legBar: "Bars: New Tokens (In+Out)",
@@ -291,31 +340,37 @@
       c2Desc: (c) => `${c.swaps} mid-session model swaps at ≥100K ctx dropped KV cache`,
       c2Fix: "Fix: Avoid switching models inside long conversations.",
       c3Title: "3. Subagent & Media Leak",
-      c3Desc: (c) => c.top_leak_media ? `Top leak ${c.top_leak_id}: ${c.top_leak_media} media (${c.top_leak_hit_rate}% cache)` : `${c.leak_count} low-cache or heavy-media anomalies`,
+      c3Desc: (c) => c.top_leak_id ? `Top leak ${c.top_leak_id}: ${c.top_leak_media || 0} media (${c.top_leak_hit_rate}% cache)` : `${c.leak_count} low-cache or heavy-media anomalies`,
       c3Fix: "Fix: Cap browser subagent steps & avoid screenshot loops.",
       c4Title: "4. Config & Thinking Tax",
       c4Desc: (c) => `${c.plugin_count} plugins · ${c.skill_count} skills · Thinking ${c.thinking_ratio}x output`,
       c4Fix: "Fix: Disable unused MCP plugins; use Medium/Low for simple edits.",
+      effortTitle: "⚡ Effort Tier Burn Breakdown",
       redTag: "🔴 Split / /compact",
       handoffBtn: "✂️ Smart Handoff (New Session)",
       handoffLaunched: "✅ Clean new session launched with compact handoff!",
       handoffFallback: "📋 Handoff prompt ready (copy into a new conversation):",
-      copyBtn: "Copy Prompt",
+      handoffHostFail: "⚠️ Auto-launch unavailable in this view — copy into a new session:",
+      shareTitle: "📤 Anonymized Summary (safe to post on Reddit / X — zero titles or paths):",
+      copyBtn: "Copy",
       copied: "Copied!",
-      noData: "No local transcript data found in the last 7 days.",
+      pressCopy: "Press Ctrl+C",
+      closeBtn: "×",
+      noData: (d) => `No local transcript data found in the last ${d} days.`,
       steps: "steps",
     },
     zh: {
       title: "Token 驗屍官",
       langBtn: "EN",
+      shareBtn: "📤 分享摘要",
       demoBanner: "🧪 脫敏示範模式 — 100% 虛構資料，可安心截圖與錄製影片。",
       health: "健康分",
       today: "今日新增",
-      week: "近 7 天新增",
+      week: (d) => `近 ${d} 天新增`,
       tabAutopsy: "🔍 四大兇手",
-      tabSessions: "🔥 活躍對話",
+      tabSessions: "🔥 高耗能對話",
       tabModels: "🤖 模型分佈",
-      chartTitle: "📈 近 7 天按日趨勢",
+      chartTitle: (d) => `📈 近 ${d} 天按日趨勢`,
       lineSteps: "步數",
       lineRate: "命中率",
       legBar: "長條：新增 Token (In+Out)",
@@ -328,18 +383,23 @@
       c2Desc: (c) => `在 ≥100K 上下文中途換模型 ${c.swaps} 次，害 KV Cache 重算`,
       c2Fix: "處方：長對話中途盡量固定模型，換任務再開新對話。",
       c3Title: "3. 子代理與截圖黑洞",
-      c3Desc: (c) => c.top_leak_media ? `最大漏口 ${c.top_leak_id}：${c.top_leak_media} 張圖（快取 ${c.top_leak_hit_rate}%）` : `偵測到 ${c.leak_count} 個低快取或高圖片異常`,
+      c3Desc: (c) => c.top_leak_id ? `最大漏口 ${c.top_leak_id}：${c.top_leak_media || 0} 張圖（快取 ${c.top_leak_hit_rate}%）` : `偵測到 ${c.leak_count} 個低快取或高圖片異常`,
       c3Fix: "處方：瀏覽器子代理給明確完成上限，避免截圖迴圈。",
       c4Title: "4. 背景配置與思考膨脹",
       c4Desc: (c) => `${c.plugin_count} 外掛 · ${c.skill_count} 技能 · 思考鏈為回覆 ${c.thinking_ratio} 倍`,
       c4Fix: "處方：停用少用外掛；日常小修改切 Medium / Low。",
+      effortTitle: "⚡ 思考強度階級（Effort Tier）消耗佔比",
       redTag: "🔴 建議開新對話 /compact",
       handoffBtn: "✂️ 一鍵濃縮開新對話",
       handoffLaunched: "✅ 已帶精簡交接摘要自動開啟乾淨新對話！",
       handoffFallback: "📋 精簡交接提示詞已就緒（點複製貼入新對話）：",
-      copyBtn: "複製提示詞",
+      handoffHostFail: "⚠️ 目前視圖無法自動開新分頁，請複製以下摘要貼入新對話：",
+      shareTitle: "📤 去識別化戰績卡（已零隱私脫敏，可安心貼到社群）：",
+      copyBtn: "複製",
       copied: "已複製！",
-      noData: "近 7 天尚無本機對話紀錄。",
+      pressCopy: "請按 Ctrl+C",
+      closeBtn: "×",
+      noData: (d) => `近 ${d} 天尚無本機對話紀錄。`,
       steps: "步",
     },
   };
@@ -348,7 +408,9 @@
   const pending = new Map();
   let hostCapabilities = {};
   let lang = "en";
-  let demoMode = false;
+  let userLockedLang = false;
+  let demoMode = null; // null = defer to server default (--demo / env)
+  let currentDays = 7;
   let activeTab = "autopsy";
   let lineMode = "steps";
   let report = null;
@@ -372,21 +434,26 @@
   function applyTheme(ctx) {
     if (!ctx) return;
     if (ctx.theme) document.documentElement.dataset.theme = ctx.theme;
-    if (ctx.locale && String(ctx.locale).toLowerCase().startsWith("zh")) {
+    if (!userLockedLang && ctx.locale && String(ctx.locale).toLowerCase().startsWith("zh")) {
       lang = "zh";
     }
     const vars = ctx.styles && ctx.styles.variables;
     if (vars && typeof vars === "object") {
       for (const [k, v] of Object.entries(vars)) {
-        document.documentElement.style.setProperty(k, v);
+        if (String(k).startsWith("--")) {
+          document.documentElement.style.setProperty(k, String(v));
+        }
       }
     }
   }
 
   function esc(s) {
     return String(s == null ? "" : s)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function fmtNum(n) {
@@ -402,17 +469,99 @@
     return d > 0 ? Math.round((cacheTok / d) * 1000) / 10 : 0;
   }
 
+  async function copyTextSafe(text, btn, preEl, t) {
+    let ok = false;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch (_) {}
+    }
+    if (!ok) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch (_) {}
+    }
+    if (ok) {
+      btn.textContent = t.copied;
+      return;
+    }
+    // Honest fallback: select <pre> text and instruct manual Ctrl+C
+    if (preEl && window.getSelection) {
+      const sel = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(preEl);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    btn.textContent = t.pressCopy;
+  }
+
+  function showToast(headerText, bodyText, opts) {
+    const t = I18N[lang];
+    const toast = document.getElementById("handoffToast");
+    const options = opts || {};
+    toast.className = "handoff-toast" + (options.isError ? " err" : "");
+    toast.style.display = "block";
+    toast.innerHTML = `<div class="toast-head"><span>${esc(headerText)}</span><div class="toast-acts">${
+      options.copyText ? `<button id="btnCopyToast">${esc(options.copyLabel || t.copyBtn)}</button>` : ""
+    }<button id="btnCloseToast" aria-label="Close">${esc(t.closeBtn)}</button></div></div>${
+      bodyText ? `<pre id="toastPre">${esc(bodyText)}</pre>` : ""
+    }`;
+    const closeBtn = document.getElementById("btnCloseToast");
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => { toast.style.display = "none"; });
+    }
+    const copyBtn = document.getElementById("btnCopyToast");
+    const preEl = document.getElementById("toastPre");
+    if (copyBtn && options.copyText) {
+      copyBtn.addEventListener("click", () => copyTextSafe(options.copyText, copyBtn, preEl, t));
+    }
+    toast.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function buildAnonymizedShareText() {
+    if (!report) return "";
+    const p = report.period || {};
+    const c = report.culprits || {};
+    const c1 = c.marathon || {}, c2 = c.model_swap || {}, c3 = c.media_subagent || {}, c4 = c.config_thinking || {};
+    const eff = (report.effort_breakdown || [])[0];
+    const scoreStr = report.health_score != null ? `${report.health_score}/100` : "N/A";
+    const lines = [
+      `Antigravity Token Autopsy (${currentDays}d${report.demo ? " DEMO" : ""}) | Health: ${scoreStr}`,
+      `- New Tokens: ${fmtNum((p.in || 0) + (p.out || 0))} (Cache Hit ${hitRate(p.in, p.cache)}%, ${p.steps || 0} steps)`,
+      `- Marathon Snowball: ${c1.share_pct ?? 0}% (${c1.count || 0}/${c1.total_convs || 0} sessions)`,
+      `- Model-Swap Cache Tax: ${c2.swaps || 0} swaps (${fmtNum(c2.wasted_input_tokens || 0)} uncached input)`,
+      `- Subagent / Media Leaks: ${c3.total_media || 0} media, ${c3.leak_count || 0} anomalies`,
+      `- Config & Thinking: ~${fmtNum(c4.estimated_turn_overhead || 0)}/turn (${c4.plugin_count || 0} plugins, ${c4.skill_count || 0} skills), ${c4.thinking_ratio || 0}x thinking`,
+    ];
+    if (eff) {
+      lines.push(`- Top Effort Tier: ${eff.tier} (${eff.share_pct}% of new tokens)`);
+    }
+    return lines.join("\n");
+  }
+
   function renderDailyChart(daily) {
     const t = I18N[lang];
     const box = document.getElementById("dailyChartBox");
     const tip = document.getElementById("chartTip");
     if (!daily || !daily.length) {
-      box.innerHTML = `<div class="empty">${t.noData}</div>`;
+      box.innerHTML = `<div class="empty">${esc(t.noData(currentDays))}</div>`;
+      tip.textContent = "";
       return;
     }
     const W = 360, H = 142, padL = 34, padR = 32, padT = 12, padB = 20;
     const plotW = W - padL - padR, plotH = H - padT - padB;
     const n = daily.length, stepX = plotW / n, barW = Math.min(24, stepX * 0.54);
+    const labelStride = n > 10 ? Math.ceil(n / 7) : 1;
     const maxNet = Math.max(...daily.map(d => d.net || 0), 1);
     const maxLine = lineMode === "hit_rate" ? 100 : Math.max(...daily.map(d => d.steps || 0), 1);
 
@@ -420,9 +569,9 @@
       const y = (padT + plotH * (1 - r)).toFixed(1);
       const vL = fmtNum(Math.round(maxNet * r));
       const vR = lineMode === "hit_rate" ? `${Math.round(100 * r)}%` : fmtNum(Math.round(maxLine * r));
-      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="2,3"/>
-        <text x="${padL - 4}" y="${Number(y) + 3}" text-anchor="end" font-size="9" fill="#9ca3af">${vL}</text>
-        <text x="${W - padR + 4}" y="${Number(y) + 3}" text-anchor="start" font-size="9" fill="#38bdf8">${vR}</text>`;
+      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="2,3"/>
+        <text x="${padL - 4}" y="${Number(y) + 3}" text-anchor="end" font-size="9" fill="var(--fg2)">${vL}</text>
+        <text x="${W - padR + 4}" y="${Number(y) + 3}" text-anchor="start" font-size="9" fill="var(--cyan-fg)">${vR}</text>`;
     }).join("");
 
     const pts = [];
@@ -434,26 +583,33 @@
       const ly = padT + plotH - (lv / maxLine) * plotH;
       pts.push({ cx, ly, d, i });
       const isToday = i === n - 1;
+      const showLabel = isToday || (i % labelStride === 0 && (n - 1 - i) >= Math.max(1, Math.floor(labelStride / 2)));
       return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(bh, 1.5).toFixed(1)}" rx="3" fill="${isToday ? "url(#bToday)" : "url(#bNorm)"}" opacity="${isToday ? "1" : "0.84"}"/>
-        <text x="${cx.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="9.5" fill="${isToday ? "#eef0f6" : "#9ca3af"}" font-weight="${isToday ? "700" : "400"}">${esc(d.date)}</text>`;
+        ${showLabel ? `<text x="${cx.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="9.5" fill="${isToday ? "var(--fg)" : "var(--fg2)"}" font-weight="${isToday ? "700" : "400"}">${esc(d.date)}</text>` : ""}`;
     }).join("");
 
     const poly = pts.map(p => `${p.cx.toFixed(1)},${p.ly.toFixed(1)}`).join(" ");
-    const nodes = pts.map(p => `<circle cx="${p.cx.toFixed(1)}" cy="${p.ly.toFixed(1)}" r="3.2" fill="#111118" stroke="#38bdf8" stroke-width="2"/>
-      <rect data-day="${p.i}" x="${(p.cx - stepX / 2).toFixed(1)}" y="${padT}" width="${stepX.toFixed(1)}" height="${plotH + padB}" fill="transparent" style="cursor:pointer;"/>`).join("");
+    const nodes = pts.map(p => `<circle cx="${p.cx.toFixed(1)}" cy="${p.ly.toFixed(1)}" r="3.2" fill="var(--bg)" stroke="var(--cyan-fg)" stroke-width="2"/>
+      <rect tabindex="0" role="button" aria-label="${esc(p.d.date)}" data-day="${p.i}" x="${(p.cx - stepX / 2).toFixed(1)}" y="${padT}" width="${stepX.toFixed(1)}" height="${plotH + padB}" fill="transparent" style="cursor:pointer;"/>`).join("");
 
     box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="142" style="display:block;">
       <defs>
         <linearGradient id="bNorm" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a855f7"/><stop offset="100%" stop-color="#6b21a8"/></linearGradient>
         <linearGradient id="bToday" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="100%" stop-color="#a855f7"/></linearGradient>
-      </defs>${grid}${bars}<polyline fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" points="${poly}"/>${nodes}</svg>`;
+      </defs>${grid}${bars}<polyline fill="none" stroke="var(--cyan-fg)" stroke-width="2" stroke-linejoin="round" points="${poly}"/>${nodes}</svg>`;
 
     const showTip = (d) => {
       tip.textContent = `${d.date}: +${fmtNum(d.net)} (In ${fmtNum(d.in)} / Out ${fmtNum(d.out)}) · Cache ${fmtNum(d.cache)} (${d.hit_rate}%) · ${d.steps} ${t.steps}`;
     };
     showTip(daily[daily.length - 1]);
     box.querySelectorAll("[data-day]").forEach(el => {
-      el.addEventListener("mouseenter", () => { const d = daily[Number(el.dataset.day)]; if (d) showTip(d); });
+      const trigger = () => { const d = daily[Number(el.dataset.day)]; if (d) showTip(d); };
+      el.addEventListener("mouseenter", trigger);
+      el.addEventListener("click", trigger);
+      el.addEventListener("focus", trigger);
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trigger(); }
+      });
     });
   }
 
@@ -461,30 +617,37 @@
     const t = I18N[lang];
     document.getElementById("appTitle").textContent = t.title;
     document.getElementById("btnLang").textContent = t.langBtn;
+    document.getElementById("btnShare").textContent = t.shareBtn;
     document.getElementById("scoreLbl").textContent = t.health;
     document.getElementById("lblToday").textContent = t.today;
-    document.getElementById("lblWeek").textContent = t.week;
+    document.getElementById("lblWeek").textContent = t.week(currentDays);
     document.getElementById("tabAutopsy").textContent = t.tabAutopsy;
     document.getElementById("tabSessions").textContent = t.tabSessions;
     document.getElementById("tabModels").textContent = t.tabModels;
-    document.getElementById("chartTitle").textContent = t.chartTitle;
+    document.getElementById("chartTitle").textContent = t.chartTitle(currentDays);
     document.getElementById("btnLineSteps").textContent = t.lineSteps;
     document.getElementById("btnLineRate").textContent = t.lineRate;
     document.getElementById("legBar").textContent = t.legBar;
     document.getElementById("legLine").textContent = lineMode === "hit_rate" ? t.legLineRate : t.legLineSteps;
 
+    const isDemo = Boolean(demoMode);
     const demoBtn = document.getElementById("btnDemo");
-    demoBtn.classList.toggle("demo-on", demoMode);
+    demoBtn.classList.toggle("demo-on", isDemo);
     const demoBanner = document.getElementById("demoBanner");
-    demoBanner.style.display = demoMode ? "block" : "none";
+    demoBanner.style.display = isDemo ? "block" : "none";
     demoBanner.textContent = t.demoBanner;
 
     if (!report) return;
 
-    const score = report.health_score ?? 100;
+    const score = report.health_score;
     const ring = document.getElementById("scoreRing");
-    ring.className = "score-ring " + (score < 55 ? "high" : (score < 80 ? "med" : ""));
-    document.getElementById("scoreNum").textContent = score;
+    if (score == null) {
+      ring.className = "score-ring none";
+      document.getElementById("scoreNum").textContent = "--";
+    } else {
+      ring.className = "score-ring " + (score < 55 ? "high" : (score < 80 ? "med" : ""));
+      document.getElementById("scoreNum").textContent = score;
+    }
 
     const td = report.today || {};
     const wk = report.period || {};
@@ -515,7 +678,7 @@
     const rec = report.recent || [];
     const sessEl = document.getElementById("sessionList");
     if (!rec.length) {
-      sessEl.innerHTML = `<div class="empty">${t.noData}</div>`;
+      sessEl.innerHTML = `<div class="empty">${esc(t.noData(currentDays))}</div>`;
     } else {
       const maxNet = Math.max(...rec.map(r => r.net || 0), 1);
       sessEl.innerHTML = rec.map(r => {
@@ -526,30 +689,44 @@
             <span class="pill accent">${fmtNum(r.net)}</span>
           </div>
           <div class="meta">
-            ${r.is_red ? `<span class="pill danger">${t.redTag}</span>` : ""}
+            ${r.is_red ? `<span class="pill danger">${esc(t.redTag)}</span>` : ""}
             <span class="pill">${esc(r.mtime)}</span>
-            <span class="pill">${r.steps} ${t.steps}</span>
+            <span class="pill">${r.steps} ${esc(t.steps)}</span>
             <span class="pill">MaxCtx ${fmtNum(r.max_ctx)}</span>
+            ${r.swap_count ? `<span class="pill">${r.swap_count} swaps</span>` : ""}
             ${r.media ? `<span class="pill">${r.media} media</span>` : ""}
             <span class="pill clean">Cache ${r.hit_rate}%</span>
           </div>
           <div class="bar-track"><div class="bar-fill" style="width:${pct}%;${r.is_red ? "background:linear-gradient(90deg,#fb7185,#f59e0b);" : ""}"></div></div>
-          ${r.is_red ? `<div class="actions"><button data-handoff="${esc(r.cid)}">${t.handoffBtn}</button></div>` : ""}
+          ${r.is_red ? `<div class="actions"><button data-handoff="${esc(r.cid)}">${esc(t.handoffBtn)}</button></div>` : ""}
         </div>`;
       }).join("");
+    }
+
+    const eff = report.effort_breakdown || [];
+    const effEl = document.getElementById("effortBox");
+    if (!eff.length) {
+      effEl.innerHTML = "";
+    } else {
+      effEl.innerHTML = `<div class="effort-card"><div class="chart-title">${esc(t.effortTitle)}</div>${eff.map(e => `
+        <div class="effort-row">
+          <span>${esc(e.tier)}</span>
+          <div class="bar-track" style="margin:0;"><div class="bar-fill" style="width:${Math.max(4, Math.round(e.share_pct))}%"></div></div>
+          <span style="text-align:right;color:var(--fg2);">${e.share_pct}% · ${fmtNum(e.net)}</span>
+        </div>`).join("")}</div>`;
     }
 
     const mods = report.models || [];
     const modEl = document.getElementById("modelList");
     if (!mods.length) {
-      modEl.innerHTML = `<div class="empty">${t.noData}</div>`;
+      modEl.innerHTML = `<div class="empty">${esc(t.noData(currentDays))}</div>`;
     } else {
       const maxM = Math.max(...mods.map(m => (m.in || 0) + (m.out || 0)), 1);
       modEl.innerHTML = mods.map(m => {
         const net = (m.in || 0) + (m.out || 0);
         const pct = Math.max(4, Math.round((net / maxM) * 100));
         return `<div class="card">
-          <div class="card-top"><div class="card-title">${esc(m.model)}</div><span class="pill">${m.steps} ${t.steps}</span></div>
+          <div class="card-top"><div class="card-title">${esc(m.model)}</div><span class="pill">${m.steps} ${esc(t.steps)}</span></div>
           <div class="meta"><span class="pill cyan">In ${fmtNum(m.in)}</span><span class="pill">Out ${fmtNum(m.out)}</span><span class="pill clean">Cache ${fmtNum(m.cache)}</span></div>
           <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
         </div>`;
@@ -557,16 +734,23 @@
     }
   }
 
-  async function refresh() {
+  async function refresh(prevDemo) {
     const btn = document.getElementById("btnRefresh");
     btn.disabled = true;
     try {
-      const res = await callHost("tools/call", { name: "refresh_autopsy", arguments: { days: 7, demo: demoMode } });
+      const args = { days: currentDays };
+      if (demoMode !== null) args.demo = demoMode;
+      const res = await callHost("tools/call", { name: "refresh_autopsy", arguments: args });
       if (res && res.structuredContent) {
         report = res.structuredContent;
         demoMode = Boolean(report.demo);
+        currentDays = Number(report.days || currentDays || 7);
         render();
       }
+    } catch (err) {
+      if (prevDemo !== undefined) demoMode = prevDemo;
+      render();
+      showToast("Refresh failed: " + (err && err.message ? err.message : String(err)), "", { isError: true });
     } finally {
       btn.disabled = false;
     }
@@ -574,39 +758,38 @@
 
   async function triggerHandoff(cid) {
     const t = I18N[lang];
-    const toast = document.getElementById("handoffToast");
-    toast.style.display = "block";
-    toast.innerHTML = "⏳ Generating compact handoff...";
+    showToast("⏳ Generating compact handoff...", "", {});
     try {
-      const res = await callHost("tools/call", {
-        name: "generate_handoff_prompt",
-        arguments: { cid, demo: demoMode, lang }
-      });
+      const args = { cid, lang };
+      if (demoMode !== null) args.demo = demoMode;
+      const res = await callHost("tools/call", { name: "generate_handoff_prompt", arguments: args });
       const sc = (res && res.structuredContent) || {};
       if (!sc.ok || !sc.prompt) {
-        toast.textContent = sc.error || "Failed to generate handoff.";
+        showToast(sc.error || "Failed to generate handoff.", "", { isError: true });
         return;
       }
       if (hostCapabilities.message) {
-        await callHost("ui/message", {
-          role: "user",
-          content: [{ type: "text", text: sc.prompt }],
-          _meta: { "com.google.antigravity/message": { target: "new" } }
-        });
-        toast.innerHTML = `<div>${t.handoffLaunched}</div><pre>${esc(sc.prompt)}</pre>`;
-      } else {
-        toast.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><span>${t.handoffFallback}</span><button id="btnCopyHandoff">${t.copyBtn}</button></div><pre>${esc(sc.prompt)}</pre>`;
-        document.getElementById("btnCopyHandoff").addEventListener("click", (e) => {
-          if (navigator.clipboard) navigator.clipboard.writeText(sc.prompt).catch(() => {});
-          e.target.textContent = t.copied;
-        });
+        try {
+          await callHost("ui/message", {
+            role: "user",
+            content: [{ type: "text", text: sc.prompt }],
+            _meta: { "com.google.antigravity/message": { target: "new" } }
+          });
+          showToast(t.handoffLaunched, sc.prompt, { copyText: sc.prompt, copyLabel: t.copyBtn });
+          return;
+        } catch (_) {
+          showToast(t.handoffHostFail, sc.prompt, { copyText: sc.prompt, copyLabel: t.copyBtn });
+          return;
+        }
       }
+      showToast(t.handoffFallback, sc.prompt, { copyText: sc.prompt, copyLabel: t.copyBtn });
     } catch (err) {
-      toast.textContent = "Handoff error: " + err.message;
+      showToast("Handoff error: " + (err && err.message ? err.message : String(err)), "", { isError: true });
     }
   }
 
   window.addEventListener("message", (ev) => {
+    if (ev.source !== window.parent) return;
     const msg = ev.data;
     if (!msg || msg.jsonrpc !== "2.0") return;
     if (msg.id != null && !msg.method && pending.has(msg.id)) {
@@ -628,18 +811,26 @@
     if (msg.method === "ui/notifications/tool-result" && msg.params && msg.params.structuredContent) {
       report = msg.params.structuredContent;
       demoMode = Boolean(report.demo);
+      currentDays = Number(report.days || 7);
       render();
     }
   });
 
-  document.getElementById("btnRefresh").addEventListener("click", refresh);
+  document.getElementById("btnRefresh").addEventListener("click", () => refresh());
   document.getElementById("btnLang").addEventListener("click", () => {
+    userLockedLang = true;
     lang = lang === "en" ? "zh" : "en";
     render();
   });
   document.getElementById("btnDemo").addEventListener("click", () => {
-    demoMode = !demoMode;
-    refresh();
+    const prev = demoMode;
+    demoMode = !Boolean(demoMode);
+    refresh(prev);
+  });
+  document.getElementById("btnShare").addEventListener("click", () => {
+    const t = I18N[lang];
+    const summary = buildAnonymizedShareText();
+    if (summary) showToast(t.shareTitle, summary, { copyText: summary, copyLabel: t.copyBtn });
   });
   document.getElementById("btnLineSteps").addEventListener("click", () => {
     lineMode = "steps";
@@ -656,7 +847,11 @@
   document.querySelectorAll(".tab").forEach(btn => {
     btn.addEventListener("click", () => {
       activeTab = btn.dataset.tab;
-      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".tab").forEach(b => {
+        const on = b === btn;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
       document.getElementById("panelAutopsy").style.display = activeTab === "autopsy" ? "block" : "none";
       document.getElementById("panelSessions").style.display = activeTab === "sessions" ? "block" : "none";
       document.getElementById("panelModels").style.display = activeTab === "models" ? "block" : "none";
@@ -670,7 +865,7 @@
   (async () => {
     try {
       const initRes = await callHost("ui/initialize", {
-        appInfo: { name: "antigravity-token-autopsy", version: "1.0.0" },
+        appInfo: { name: "antigravity-token-autopsy", version: "1.1.0" },
         appCapabilities: {},
         protocolVersion: "2026-01-26"
       });
