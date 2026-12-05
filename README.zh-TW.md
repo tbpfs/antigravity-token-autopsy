@@ -2,7 +2,7 @@
   <img src="assets/logo.svg" width="84" alt="Antigravity Token Autopsy Logo" />
 </p>
 
-<h1 align="center">Antigravity Token 驗屍官（Token Autopsy）</h1>
+<h1 align="center">Antigravity Token 抓漏達人（Token Autopsy）</h1>
 
 <p align="center">
   <a href="README.md">English</a> · <b>繁體中文</b>
@@ -19,7 +19,7 @@
 > **幾秒揪出偷吃你 60%+ Token 的 4 個隱藏元兇——純 Python 零依賴、100% 離線、一鍵止血交接。**
 
 <p align="center">
-  <img src="assets/preview-demo.svg" width="100%" alt="Antigravity Token 驗屍官脫敏示範預覽：四大兇手、思考強度佔比、7 天趨勢圖與一鍵濃縮開新對話" />
+  <img src="assets/preview-demo.svg" width="100%" alt="Antigravity Token 抓漏達人脫敏示範預覽：四大兇手、思考強度佔比、7 天趨勢圖與一鍵濃縮開新對話" />
 </p>
 
 ---
@@ -28,7 +28,7 @@
 
 市面上的 Token 統計工具只會告訴你「今天燒了 1.5 億 Token」，看完依然不知道**額度到底怎麼蒸發的**、更不知道**下一步怎麼修**。
 
-**Antigravity Token 驗屍官** 是一套以 **Python 3.10+ 純標準庫** 打造的 Google Antigravity **MCP App 側欄（`aux_pane` + `global`）＋ 內建診斷 Skill（`token-audit`）**（免 `node_modules`、免常駐背景服務、零外部網路呼叫），嚴格按選定天數（預設 `7` 天）精算四大兇手與思考強度消耗：
+**Antigravity Token 抓漏達人** 是一套以 **Python 3.10+ 純標準庫** 打造的 Google Antigravity **MCP App 側欄（`aux_pane` + `global`）＋ 內建診斷 Skill（`token-audit`）**（免 `node_modules`、免常駐背景服務、零外部網路呼叫），嚴格按選定天數（預設 `7` 天）精算四大兇手與思考強度消耗：
 
 | 隱藏元兇 | 實測抓漏邏輯 | 內建止血處方 |
 | :--- | :--- | :--- |
@@ -41,7 +41,7 @@
 
 ## 核心特色
 
-- **🔬 四大兇手驗屍卡 ＋ 0–100 健康分**：一打開側欄就知道該先修哪一項（無近期紀錄時顯示 `--`）。
+- **🔬 四大元兇抓漏卡 ＋ 0–100 健康分**：一打開側欄就知道該先修哪一項（無近期紀錄時顯示 `--`）。
 - **⚡ 思考強度階級（Effort Tier）消耗拆解**：直接量化 `Extra High` / `High` 與 `Medium` / `Low` 各自的燒額度佔比。
 - **📈 按日複合趨勢圖（純原生 SVG）**：長條顯示每日新增 Token（`In + Out`），折線可切換 `步數` 或 `Cache 命中率 (%)`，支援深淺色主題、觸控與鍵盤焦點檢視。
 - **✂️ 一鍵濃縮開新對話**：紅燈高耗能對話旁直接按一鍵，自動萃取經密鑰脫敏的精簡交接摘要並啟動全新乾淨對話（不支援開新窗的視圖提供誠實剪貼簿與手動 `Ctrl+C` 降級）。
