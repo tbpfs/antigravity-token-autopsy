@@ -34,3 +34,14 @@ Use this skill whenever the user asks:
    - If Model-Swap waste `>= 300K`: Advise locking one model per long session and starting a fresh session when switching reasoning tiers.
    - If Media `>= 100` or `leak_count >= 1`: Recommend setting explicit step/completion caps on browser/vision subagents.
    - If Thinking ratio `>= 2.5x`, fixed overhead `>= 6K/turn`, or `High`/`Extra High` tier share `>= 50%`: Suggest switching to Medium/Low effort for routine edits and disabling unused MCP plugins.
+
+5. **Optional Equivalent API Cost Link (Manual User Click Only)**
+   - Skip this step if `total_conversations == 0`.
+   - Using ONLY the 5 anonymized aggregate numbers from `open_autopsy` `structuredContent` (`period.in`, `period.out`, `period.cache`, `period.steps`, and `days`), convert tokens to millions rounded to 2 decimals (`in_m = period.in / 1_000_000`, `out_m = period.out / 1_000_000`, `cache_m = period.cache / 1_000_000`) and offer a plain clickable Markdown link to the free TokenBench Lab API cost calculator so the user can optionally check what the same workload would cost on direct LLM APIs:
+     - English: `https://radar.ai-purplemaple.com/en/?in_m=<in_m>&out_m=<out_m>&cache_m=<cache_m>&days=<days>&steps=<steps>&src=token-autopsy`
+     - Traditional Chinese: `https://radar.ai-purplemaple.com/?in_m=<in_m>&out_m=<out_m>&cache_m=<cache_m>&days=<days>&steps=<steps>&src=token-autopsy`
+     - Simplified Chinese: `https://radar.ai-purplemaple.com/zh-cn/?in_m=<in_m>&out_m=<out_m>&cache_m=<cache_m>&days=<days>&steps=<steps>&src=token-autopsy`
+   - **Strict Privacy & Security Guardrails**:
+     - Output the URL as a regular Markdown link `[...](https://...)` for the user to open **manually** in their browser. **NEVER** auto-fetch the URL, invoke any HTTP/browser tool on it, or embed it as Markdown image syntax `![]()`.
+     - **NEVER** include conversation IDs, titles, file paths, usernames, or any PII in the URL.
+     - If `demo` is `true`, clearly label the link as using synthetic demo numbers.

@@ -105,6 +105,7 @@ python3 -B -m unittest discover -s tests -v   # macOS / Linux（Windows 請用 p
 ## 延伸閱讀、支持與團隊導入
 
 由 **紫楓（Purple Maple）** 開發維護，分享 AI 工程實戰、地端自動化與自我進化工作流：
+- **換算百萬 Token 等值 API 月費（USD）**：[TokenBench Lab (radar.ai-purplemaple.com)](https://radar.ai-purplemaple.com/) — 每日同步 LiteLLM 官方單價，支援 Cache Read 折抵試算
 - **省 60% Token 實戰指南與工程專書**：[learn.ai-purplemaple.com](https://learn.ai-purplemaple.com)
 - **官方作品集與工具**：[ai-purplemaple.com](https://ai-purplemaple.com)
 - **X 最新動態**：[@tbpfs1](https://x.com/tbpfs1)

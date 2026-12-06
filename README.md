@@ -107,6 +107,7 @@ Includes unit and security tests for cross-week time-window isolation, Python 3.
 ## Go Deeper & Support
 
 Created by **Purple Maple (紫楓)** — practical AI engineering, local LLM pipelines, and self-evolving coding workflows:
+- **Estimate Equivalent Direct API Bill (USD)**: [TokenBench Lab (radar.ai-purplemaple.com/en/)](https://radar.ai-purplemaple.com/en/) — live LiteLLM pricing calculator with Cache Read support
 - **Save 60% Quota Guide & Case Studies**: [learn.ai-purplemaple.com](https://learn.ai-purplemaple.com)
 - **Official Site & Tools**: [ai-purplemaple.com](https://ai-purplemaple.com)
 - **X / Updates**: [@tbpfs1](https://x.com/tbpfs1)
