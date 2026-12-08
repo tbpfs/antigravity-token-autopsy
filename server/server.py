@@ -24,8 +24,8 @@ if str(HERE) not in sys.path:
 
 from autopsy import build_handoff_prompt, load_autopsy_report  # noqa: E402
 
-APP_URI = "ui://antigravity-token-autopsy/app.html"
-SERVER_INFO = {"name": "antigravity-token-autopsy", "version": "1.1.0"}
+APP_URI = "ui://token-autopsy/app.html"
+SERVER_INFO = {"name": "token-autopsy", "version": "1.2.0"}
 PROTOCOL_VERSION = "2025-06-18"
 
 TOOLS = [

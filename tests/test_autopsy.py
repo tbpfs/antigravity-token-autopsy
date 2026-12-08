@@ -8,11 +8,13 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest import mock
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "server"))
@@ -248,7 +250,7 @@ class TestMcpProtocolAndSecurity(unittest.TestCase):
             {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
             {"jsonrpc": "2.0", "id": 3, "method": "resources/list", "params": {}},
-            {"jsonrpc": "2.0", "id": 4, "method": "resources/read", "params": {"uri": "ui://antigravity-token-autopsy/app.html"}},
+            {"jsonrpc": "2.0", "id": 4, "method": "resources/read", "params": {"uri": "ui://token-autopsy/app.html"}},
             {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "open_autopsy", "arguments": {}}},
             {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "refresh_autopsy", "arguments": {"days": 7}}},
             {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "generate_handoff_prompt", "arguments": {"cid": "demo-sub", "lang": "zh"}}},
@@ -259,7 +261,9 @@ class TestMcpProtocolAndSecurity(unittest.TestCase):
         self.assertEqual(proc.stderr.strip(), b"")
 
         by_id = {json.loads(ln)["id"]: json.loads(ln) for ln in proc.stdout.decode("utf-8").splitlines() if ln.strip()}
+        self.assertEqual(by_id[1]["result"]["serverInfo"], {"name": "token-autopsy", "version": "1.2.0"})
         self.assertEqual([t["name"] for t in by_id[2]["result"]["tools"]], ["open_autopsy", "refresh_autopsy", "generate_handoff_prompt"])
+        self.assertEqual(by_id[3]["result"]["resources"][0]["uri"], "ui://token-autopsy/app.html")
         self.assertEqual(by_id[3]["result"]["resources"][0]["mimeType"], "text/html;profile=mcp-app")
         html_text = by_id[4]["result"]["contents"][0]["text"]
         self.assertGreater(len(html_text), 5000)
@@ -300,6 +304,14 @@ class TestMcpProtocolAndSecurity(unittest.TestCase):
     def test_11_b6_m7_static_security_zero_network_and_no_local_paths(self) -> None:
         forbidden_net = re.compile(r"\b(urllib|requests|httpx|aiohttp|http\.client|socket|subprocess|webbrowser)\b")
         forbidden_ui_net = re.compile(r"(?:\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|https?://)", re.IGNORECASE)
+        forbidden_js_net = re.compile(
+            r"(?:node:(?:http|https|net|tls|dgram|dns)\b|['\"](?:http|https|net|tls|dgram|dns)['\"]|\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|https?://)",
+            re.IGNORECASE,
+        )
+        forbidden_js_exec = re.compile(
+            r"(?:\bshell\s*:\s*true\b|\bexec(?:Sync|File|FileSync)?\s*\(|\beval\s*\(|\bnew\s+Function\b)",
+            re.IGNORECASE,
+        )
         forbidden_paths = re.compile(r"(C:\\Users\\|/home/antigravity/|/workspace/|gen-lang-client-)")
         for path in ROOT.rglob("*"):
             if not path.is_file() or ".git" in path.parts or "__pycache__" in path.parts:
@@ -309,9 +321,146 @@ class TestMcpProtocolAndSecurity(unittest.TestCase):
             txt = path.read_text(encoding="utf-8", errors="replace")
             if path.suffix == ".py":
                 self.assertIsNone(forbidden_net.search(txt), f"Network/shell import found in {path}")
+            if path.suffix in (".mjs", ".js"):
+                self.assertIsNone(forbidden_js_net.search(txt), f"Network API/URL found in {path}")
+                self.assertIsNone(forbidden_js_exec.search(txt), f"Dangerous exec/shell found in {path}")
             if path.name == "app.html":
                 self.assertIsNone(forbidden_ui_net.search(txt), f"External/network call found in {path}")
             self.assertIsNone(forbidden_paths.search(txt), f"Hardcoded private path/ID found in {path}")
+
+    def test_12_marketplace_manifest_and_launcher_compliance(self) -> None:
+        # 1. plugin.json schema & naming rules
+        manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+        allowed_keys = {
+            "$schema",
+            "name",
+            "displayName",
+            "version",
+            "description",
+            "logo",
+            "suggestedPrompts",
+            "author",
+            "homepage",
+            "repository",
+            "license",
+            "keywords",
+        }
+        self.assertEqual(set(manifest.keys()), allowed_keys)
+        self.assertEqual(manifest["$schema"], "https://antigravity.google/schemas/v1/plugin.json")
+        self.assertEqual(manifest["name"], "token-autopsy")
+        self.assertRegex(manifest["name"], r"^[a-z0-9][a-z0-9-]*$")
+        banned_prefixes = ("antigravity", "gemini", "claude", "cursor")
+        self.assertFalse(manifest["name"].lower().startswith(banned_prefixes))
+        self.assertEqual(manifest["displayName"], "Token Autopsy")
+        self.assertFalse(manifest["displayName"].lower().startswith(banned_prefixes))
+        self.assertFalse(manifest["displayName"].lower().endswith(("plugin", "mcp")))
+
+        self.assertRegex(manifest["version"], r"^\d+\.\d+\.\d+$")
+        self.assertEqual(manifest["version"], server.SERVER_INFO["version"])
+        self.assertEqual(server.SERVER_INFO["name"], manifest["name"])
+        self.assertEqual(server.APP_URI, f"ui://{manifest['name']}/app.html")
+        app_html = (ROOT / "server" / "app.html").read_text(encoding="utf-8")
+        self.assertIn(f'appInfo: {{ name: "{manifest["name"]}", version: "{manifest["version"]}" }}', app_html)
+
+        self.assertGreaterEqual(len(manifest["description"]), 120)
+        self.assertLessEqual(len(manifest["description"]), 160)
+        self.assertTrue((ROOT / manifest["logo"]).is_file())
+
+        prompts = manifest["suggestedPrompts"]
+        self.assertIsInstance(prompts, list)
+        self.assertGreater(len(prompts), 0)
+        self.assertTrue(all(isinstance(p, str) and p.strip() for p in prompts))
+
+        author = manifest["author"]
+        self.assertIsInstance(author, dict)
+        self.assertTrue(isinstance(author.get("name"), str) and author["name"].strip())
+        self.assertTrue(isinstance(author.get("url"), str) and author["url"].startswith("https://"))
+        self.assertTrue(manifest["homepage"].startswith("https://"))
+        self.assertTrue(manifest["repository"].startswith("https://"))
+        self.assertEqual(manifest["license"], "MIT")
+
+        keywords = manifest["keywords"]
+        self.assertIsInstance(keywords, list)
+        self.assertTrue(1 <= len(keywords) <= 10)
+        self.assertTrue(all(isinstance(k, str) and k.strip() and k == k.lower() for k in keywords))
+
+        # 2. assets/logo.svg 128x128 + transparent margin + dual-theme border
+        svg_root = ET.fromstring((ROOT / "assets" / "logo.svg").read_text(encoding="utf-8"))
+        self.assertEqual(svg_root.attrib.get("width"), "128")
+        self.assertEqual(svg_root.attrib.get("height"), "128")
+        self.assertEqual(svg_root.attrib.get("viewBox"), "0 0 128 128")
+        g_nodes = [el for el in svg_root.iter() if el.tag.endswith("}g") or el.tag == "g"]
+        self.assertTrue(any(g.attrib.get("transform") == "translate(12, 12) scale(1.625)" for g in g_nodes))
+        rect_nodes = [el for el in svg_root.iter() if el.tag.endswith("}rect") or el.tag == "rect"]
+        self.assertTrue(any(r.attrib.get("stroke") == "#A855F7" for r in rect_nodes))
+
+        # 3. skills/token-audit/SKILL.md frontmatter + new MCP namespace
+        skill_txt = (ROOT / "skills" / "token-audit" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertTrue(skill_txt.startswith("---\n"))
+        fm = skill_txt.split("\n---\n", 1)[0]
+        self.assertIn("name: token-audit", fm)
+        self.assertRegex(fm, r"(?m)^description:\s+\S+")
+        self.assertIn("token-autopsy_autopsy", skill_txt)
+        self.assertNotIn("antigravity-token-autopsy_autopsy", skill_txt)
+
+        # 4. mcp_config.json + scripts/launch.mjs structure & executable bit
+        mcp_cfg = json.loads((ROOT / "mcp_config.json").read_text(encoding="utf-8"))
+        autopsy_srv = mcp_cfg["mcpServers"]["autopsy"]
+        self.assertEqual(autopsy_srv["command"], "node")
+        self.assertEqual(autopsy_srv["args"], ["${PLUGIN_ROOT}/scripts/launch.mjs"])
+
+        launcher = ROOT / "scripts" / "launch.mjs"
+        self.assertTrue(launcher.is_file())
+        raw_launcher = launcher.read_bytes()
+        self.assertTrue(raw_launcher.startswith(b"#!/usr/bin/env node\n"))
+        self.assertIn(b'"-B"', raw_launcher)
+        if os.name == "posix":
+            self.assertNotEqual(launcher.stat().st_mode & 0o111, 0)
+        git_bin = shutil.which("git")
+        if (ROOT / ".git").exists() and git_bin:
+            git_mode = subprocess.run(
+                [git_bin, "-C", str(ROOT), "ls-files", "--stage", "scripts/launch.mjs"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertEqual(git_mode.returncode, 0, msg=git_mode.stderr)
+            self.assertTrue(
+                git_mode.stdout.strip().startswith("100755 "),
+                msg=f"Expected 100755 mode for scripts/launch.mjs, got: {git_mode.stdout!r}",
+            )
+
+        # 5. End-to-end MCP JSON-RPC round-trip via node scripts/launch.mjs --demo
+        node_bin = shutil.which("node")
+        if node_bin:
+            clean_env = dict(os.environ)
+            clean_env.pop("TOKEN_AUTOPSY_PYTHON", None)
+            reqs = [
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}},
+                {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
+                {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+                {"jsonrpc": "2.0", "id": 3, "method": "resources/list", "params": {}},
+                {"jsonrpc": "2.0", "id": 4, "method": "resources/read", "params": {"uri": "ui://token-autopsy/app.html"}},
+                {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "open_autopsy", "arguments": {}}},
+            ]
+            inp = ("\n".join(json.dumps(r) for r in reqs) + "\n").encode("utf-8")
+            proc = subprocess.run(
+                [node_bin, str(launcher), "--demo"],
+                input=inp,
+                env=clean_env,
+                capture_output=True,
+                timeout=20,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr.decode("utf-8", "replace"))
+            self.assertEqual(proc.stderr.strip(), b"")
+            by_id = {json.loads(ln)["id"]: json.loads(ln) for ln in proc.stdout.decode("utf-8").splitlines() if ln.strip()}
+            self.assertEqual(by_id[1]["result"]["serverInfo"], {"name": "token-autopsy", "version": "1.2.0"})
+            self.assertIn("open_autopsy", [t["name"] for t in by_id[2]["result"]["tools"]])
+            self.assertEqual(by_id[3]["result"]["resources"][0]["uri"], "ui://token-autopsy/app.html")
+            html_text = by_id[4]["result"]["contents"][0]["text"]
+            self.assertIn("token-autopsy", html_text)
+            self.assertIn("1.2.0", html_text)
+            self.assertTrue(by_id[5]["result"]["structuredContent"]["demo"])
 
 
 if __name__ == "__main__":

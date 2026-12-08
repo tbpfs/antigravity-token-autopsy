@@ -13,7 +13,7 @@ Use this skill whenever the user asks:
 ## Procedure
 
 1. **Run the local autopsy tool**
-   - Call `open_autopsy` on the `antigravity-token-autopsy_autopsy` MCP server (default `days: 7`).
+   - Call `open_autopsy` on the `token-autopsy_autopsy` MCP server (default `days: 7`).
    - This opens/updates the interactive **Token Autopsy** side pane AND returns a compact structured summary without dumping raw logs into the chat context.
 
 2. **Handle Empty or Demo States Clearly**

@@ -32,7 +32,7 @@
 
 There are already dozens of dashboards that show *how many* tokens you burned. Knowing you spent 150M tokens doesn't tell you **what caused the bleed** or **how to stop it**.
 
-**Antigravity Token Autopsy** is a forensic **MCP App (`aux_pane` + `global`) + Skill (`token-audit`)** built strictly with **Python 3.10+ standard library** (no `node_modules`, no Node 22 requirement, no background daemons, no external network calls).
+**Antigravity Token Autopsy** is a forensic **MCP App (`aux_pane` + `global`) + Skill (`token-audit`)** powered by **Python 3.10+ standard library** (no `node_modules`, no `npm install`, no background daemons, no external network calls).
 
 It inspects your local `transcript.jsonl` logs strictly within the selected window (`days`, default `7`) and surfaces the **4 hidden quota killers + Effort Tier burn**:
 
@@ -59,27 +59,63 @@ It inspects your local `transcript.jsonl` logs strictly within the selected wind
 
 ## Security & Privacy Model (`🟢 Read-Only Local`)
 
-- **Zero external network calls**: No `urllib`, `requests`, `http.client`, `socket`, `fetch`, or `WebSocket` anywhere in the backend or UI (enforced by automated static security tests).
-- **Zero third-party dependencies**: Pure Python 3.10+ standard library + self-contained single-file HTML/SVG UI running inside Antigravity's default `default-src 'none'` sandboxed iframe with zero external domains opened.
+- **Zero external network calls**: No `urllib`, `requests`, `http.client`, `socket`, `node:http`/`node:https`/`node:net`, `fetch`, or `WebSocket` anywhere in the launcher, backend, or UI (enforced by automated static security tests).
+- **Zero third-party dependencies**: Pure Python 3.10+ standard library + a zero-dependency Node.js launcher (`scripts/launch.mjs` using built-ins only — 0 `node_modules`, 0 network calls) + self-contained single-file HTML/SVG UI running inside Antigravity's default `default-src 'none'` sandboxed iframe with zero external domains opened.
 - **Transparent local inspection & redaction**: Reads local `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl` token counters, plus truncated local session titles/tail messages solely for UI display and optional Smart Handoff (with automatic API key/token/user-path redaction), alongside directory counts under `~/.gemini/config/`. Never reads `.env` files, credentials, or external directories, and never transmits data outside your machine.
 
 ---
 
 ## Quick Install (30 Seconds)
 
-**Prerequisite:** **Python 3.10+** installed and available in your terminal (`python3` on macOS/Linux, `python` on Windows).
+**Prerequisites:**
+- **Python 3.10+** installed (the cross-platform launcher automatically probes `python`, `py -3`, `python3`, and standard Homebrew/system paths — or set `TOKEN_AUTOPSY_PYTHON` to pin an exact Python executable).
+- **Node.js** available on `PATH` (used solely by the zero-dependency `scripts/launch.mjs` wrapper to detect Python across Windows, macOS, and Linux without `sed` — still 0 `node_modules`, 0 `npm install`, 0 network calls).
 
-### macOS / Linux (1-Liner — auto-configures `python3` if `python` is missing)
+### Recommended: Official 1-Liner (`agy plugin install`, macOS / Linux / Windows)
 
 ```bash
-git clone https://github.com/tbpfs/antigravity-token-autopsy.git ~/.gemini/config/plugins/antigravity-token-autopsy && (command -v python >/dev/null 2>&1 || sed -i.bak 's/"python"/"python3"/' ~/.gemini/config/plugins/antigravity-token-autopsy/mcp_config.json)
+agy plugin install https://github.com/tbpfs/antigravity-token-autopsy
 ```
 
-### Windows PowerShell
+Works cleanly across Windows, macOS, and Linux with zero `sed` hacks, and syncs across Antigravity App, CLI, and IDE.
 
+> **Upgrading from v1.1.x manual `git clone`?**  
+> v1.2.0 renames the plugin namespace from `antigravity-token-autopsy` to `token-autopsy` to comply with Antigravity Marketplace rules. Remove the legacy folder first so both versions aren't loaded side-by-side:
+> - **macOS / Linux:** `rm -rf ~/.gemini/config/plugins/antigravity-token-autopsy`
+> - **Windows PowerShell:** `Remove-Item -Recurse -Force "$env:USERPROFILE\.gemini\config\plugins\antigravity-token-autopsy"`
+
+<details>
+<summary>Alternative: Manual <code>git clone</code> or Python-only setup (without Node.js)</summary>
+
+#### Option A — Manual `git clone` (no `sed` needed)
+
+**macOS / Linux:**
+```bash
+git clone https://github.com/tbpfs/antigravity-token-autopsy.git ~/.gemini/config/plugins/token-autopsy
+```
+
+**Windows PowerShell:**
 ```powershell
-git clone https://github.com/tbpfs/antigravity-token-autopsy.git "$env:USERPROFILE\.gemini\config\plugins\antigravity-token-autopsy"
+git clone https://github.com/tbpfs/antigravity-token-autopsy.git "$env:USERPROFILE\.gemini\config\plugins\token-autopsy"
 ```
+
+#### Option B — Without Node.js (call Python directly)
+
+If you prefer not to have Node.js on `PATH`, clone the repo as shown above and edit `mcp_config.json` inside the plugin folder to call Python directly:
+
+```json
+{
+  "mcpServers": {
+    "autopsy": {
+      "command": "python3",
+      "args": ["-B", "${PLUGIN_ROOT}/server/server.py"]
+    }
+  }
+}
+```
+*(Use `"command": "python"` on Windows if `python3` is not aliased.)*
+
+</details>
 
 Then open (or reload/restart) Antigravity:
 1. Click **`+`** in the right auxiliary pane and pick **Token Autopsy** (or open **Token Autopsy** full-page from the left sidebar).
@@ -89,7 +125,8 @@ Then open (or reload/restart) Antigravity:
 Click the **`Demo`** button in the top bar at any time, or launch the server directly in demo mode:
 
 ```bash
-python3 server/server.py --demo   # macOS / Linux (use `python` on Windows)
+node scripts/launch.mjs --demo         # Cross-platform via zero-dep launcher
+python3 -B server/server.py --demo     # Direct Python (use `python` on Windows)
 ```
 
 ---
@@ -98,9 +135,10 @@ python3 server/server.py --demo   # macOS / Linux (use `python` on Windows)
 
 ```bash
 python3 -B -m unittest discover -s tests -v   # macOS / Linux (use `python` on Windows)
+agy plugin validate --strict .
 ```
 
-Includes unit and security tests for cross-week time-window isolation, Python 3.10 RFC3339Nano timestamps, all 4 culprit detectors, Effort Tier breakdown, secret redaction & symlink path-traversal protection, `--demo` preservation, MCP stdio JSON-RPC error resilience, and a static security scan across both `.py` and `app.html`.
+Includes unit, Marketplace compliance, and security tests for cross-week time-window isolation, Python 3.10 RFC3339Nano timestamps, all 4 culprit detectors, Effort Tier breakdown, secret redaction & symlink path-traversal protection, `--demo` preservation, MCP stdio JSON-RPC round-trips (including end-to-end `node scripts/launch.mjs --demo`), `plugin.json` / `logo.svg` / `SKILL.md` / `100755` validation, and a static zero-network security scan across `.py`, `.mjs`/`.js`, and `app.html`.
 
 ---
 

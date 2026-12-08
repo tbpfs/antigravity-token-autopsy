@@ -1,9 +1,30 @@
 {
-  "name": "antigravity-token-autopsy",
-  "version": "1.1.0",
-  "description": "Zero-dependency local MCP App & Skill for Google Antigravity that diagnoses the 4 hidden culprits burning your weekly quota (Marathon Context Snowball, Model-Swap Cache Tax, Runaway Subagent Media Leaks, Hidden Config Overhead) + Effort Tier burn breakdown & one-click Smart Handoff.",
-  "author": "Purple Maple (ai-purplemaple.com)",
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "token-autopsy",
+  "displayName": "Token Autopsy",
+  "version": "1.2.0",
+  "description": "Offline MCP App & skill that audits local transcripts to uncover the 4 culprits draining your weekly quota, with Effort Tier breakdown & Smart Handoff.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Audit why I'm burning so many tokens over the last 7 days",
+    "Open Token Autopsy and rank my top quota culprits",
+    "Run Token Autopsy in demo mode to preview the dashboard"
+  ],
+  "author": {
+    "name": "Purple Maple",
+    "url": "https://ai-purplemaple.com"
+  },
   "homepage": "https://github.com/tbpfs/antigravity-token-autopsy",
+  "repository": "https://github.com/tbpfs/antigravity-token-autopsy",
   "license": "MIT",
-  "logo": "assets/logo.svg"
+  "keywords": [
+    "tokens",
+    "quota",
+    "telemetry",
+    "cost",
+    "context",
+    "audit",
+    "mcp-app",
+    "offline"
+  ]
 }

@@ -32,7 +32,7 @@
 
 市面上的 Token 統計工具只會告訴你「今天燒了 1.5 億 Token」，看完依然不知道**額度到底怎麼蒸發的**、更不知道**下一步怎麼修**。
 
-**Antigravity Token 抓漏達人** 是一套以 **Python 3.10+ 純標準庫** 打造的 Google Antigravity **MCP App 側欄（`aux_pane` + `global`）＋ 內建診斷 Skill（`token-audit`）**（免 `node_modules`、免常駐背景服務、零外部網路呼叫），嚴格按選定天數（預設 `7` 天）精算四大兇手與思考強度消耗：
+**Antigravity Token 抓漏達人** 是一套以 **Python 3.10+ 純標準庫** 打造的 Google Antigravity **MCP App 側欄（`aux_pane` + `global`）＋ 內建診斷 Skill（`token-audit`）**（免 `node_modules`、免 `npm install`、免常駐背景服務、零外部網路呼叫），嚴格按選定天數（預設 `7` 天）精算四大兇手與思考強度消耗：
 
 | 隱藏元兇 | 實測抓漏邏輯 | 內建止血處方 |
 | :--- | :--- | :--- |
@@ -57,27 +57,63 @@
 
 ## 資安與隱私保證（`🟢 唯讀本機`）
 
-- **零外部連線**：後端 Python 與前端 HTML 全程零 `urllib` / `requests` / `http.client` / `socket` / `fetch` / `WebSocket`（由自動化靜態掃描測試強制把關）。
-- **零第三方依賴**：純 Python 3.10+ 標準庫 ＋ 單檔自包含 HTML/SVG，運行於 Antigravity 預設 `default-src 'none'` 沙盒 iframe（零外部白名單網域）。
+- **零外部連線**：啟動器、後端 Python 與前端 HTML 全程零 `urllib` / `requests` / `http.client` / `socket` / `node:http` / `node:net` / `fetch` / `WebSocket`（由自動化靜態掃描測試強制把關）。
+- **零第三方依賴**：純 Python 3.10+ 標準庫 ＋ 零依賴 Node.js 跨平台啟動器（`scripts/launch.mjs` 僅用 Node 內建模組，0 `node_modules`、0 聯網）＋ 單檔自包含 HTML/SVG，運行於 Antigravity 預設 `default-src 'none'` 沙盒 iframe（零外部白名單網域）。
 - **誠實透明的本機讀取與自動脫敏**：本機唯讀解析 `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl` 之 token 統計欄位，並僅於本機擷取截斷後的對話標題與尾端摘要供介面顯示與可選的 Smart Handoff 使用（內建 API Key／Bearer Token／本機路徑自動 `[REDACTED]` 遮罩），搭配 `~/.gemini/config/` 目錄數量計數；絕不讀取 `.env` 或憑證，絕不將任何資料傳出本機。
 
 ---
 
 ## 30 秒安裝
 
-**系統需求**：本機已安裝 **Python 3.10+**（macOS/Linux 通常為 `python3`，Windows 為 `python`）。
+**系統需求**：
+- **Python 3.10+**（啟動器會自動依序偵測 `python`、`py -3`、`python3` 與常見 Homebrew／系統路徑；亦支援設定環境變數 `TOKEN_AUTOPSY_PYTHON` 指定自訂執行檔路徑）。
+- **Node.js**（僅供零依賴的 `scripts/launch.mjs` 在 Windows／macOS／Linux 跨平台自動偵測 Python，免 `sed`、依然 0 `node_modules`、0 `npm install`、0 聯網）。
 
-### macOS / Linux（一行指令，若無 `python` 別名會自動改為 `python3`）
+### 推薦：官方全平台一鍵安裝（`agy plugin install`，免 `sed`）
 
 ```bash
-git clone https://github.com/tbpfs/antigravity-token-autopsy.git ~/.gemini/config/plugins/antigravity-token-autopsy && (command -v python >/dev/null 2>&1 || sed -i.bak 's/"python"/"python3"/' ~/.gemini/config/plugins/antigravity-token-autopsy/mcp_config.json)
+agy plugin install https://github.com/tbpfs/antigravity-token-autopsy
 ```
 
-### Windows PowerShell
+支援 Windows、macOS 與 Linux，並自動同步至 Antigravity App、CLI 與 IDE。
 
+> **從 v1.1.x 手動複製版升級提醒：**  
+> v1.2.0 為符合 Antigravity Marketplace 命名規範，外掛識別名由 `antigravity-token-autopsy` 更名為 `token-autopsy`。請舊版使用者**先刪除舊資料夾**，避免新舊版本重複載入：
+> - **macOS / Linux：** `rm -rf ~/.gemini/config/plugins/antigravity-token-autopsy`
+> - **Windows PowerShell：** `Remove-Item -Recurse -Force "$env:USERPROFILE\.gemini\config\plugins\antigravity-token-autopsy"`
+
+<details>
+<summary>備案：手動 <code>git clone</code> 安裝或「無 Node.js 改直接呼叫 Python」設定</summary>
+
+#### 方案 A — 手動 `git clone`（目標目錄更新為 `token-autopsy`，免 `sed`）
+
+**macOS / Linux：**
+```bash
+git clone https://github.com/tbpfs/antigravity-token-autopsy.git ~/.gemini/config/plugins/token-autopsy
+```
+
+**Windows PowerShell：**
 ```powershell
-git clone https://github.com/tbpfs/antigravity-token-autopsy.git "$env:USERPROFILE\.gemini\config\plugins\antigravity-token-autopsy"
+git clone https://github.com/tbpfs/antigravity-token-autopsy.git "$env:USERPROFILE\.gemini\config\plugins\token-autopsy"
 ```
+
+#### 方案 B — 無 Node.js 環境改直接呼叫 Python
+
+若環境未安裝 Node.js，可先依上方手動 `git clone` 複製外掛後，將外掛目錄內的 `mcp_config.json` 改為直接呼叫 Python：
+
+```json
+{
+  "mcpServers": {
+    "autopsy": {
+      "command": "python3",
+      "args": ["-B", "${PLUGIN_ROOT}/server/server.py"]
+    }
+  }
+}
+```
+*(Windows 若無 `python3` 別名，請將 `"command"` 改為 `"python"`。)*
+
+</details>
 
 安裝完成後在 Antigravity（若未出現可於 **MCP Servers** 設定重載或重開 Antigravity）：
 1. 點右側輔助側欄上方的 **`+`** ➔ 選擇 **Token Autopsy**（或從左側主選單開啟全頁視圖）。
@@ -87,7 +123,8 @@ git clone https://github.com/tbpfs/antigravity-token-autopsy.git "$env:USERPROFI
 隨時點擊右上角 **`Demo`** 按鈕，或直接以示範模式啟動伺服器測試：
 
 ```bash
-python3 server/server.py --demo   # macOS / Linux（Windows 請用 python）
+node scripts/launch.mjs --demo         # 透過零依賴啟動器跨平台啟動
+python3 -B server/server.py --demo     # 直接呼叫 Python（Windows 請用 python）
 ```
 
 ---
@@ -96,9 +133,10 @@ python3 server/server.py --demo   # macOS / Linux（Windows 請用 python）
 
 ```bash
 python3 -B -m unittest discover -s tests -v   # macOS / Linux（Windows 請用 python）
+agy plugin validate --strict .
 ```
 
-測試涵蓋跨週時間視窗隔離、Python 3.10 RFC3339Nano 時間戳相容性、四大兇手偵測、思考強度拆解、密鑰脫敏與 symlink／路徑遍歷防護、`--demo` 狀態保護、MCP stdio JSON-RPC 異常韌性，以及橫跨 `.py` 與 `app.html` 的靜態零聯網安全掃描。
+測試涵蓋跨週時間視窗隔離、Python 3.10 RFC3339Nano 時間戳相容性、四大兇手偵測、思考強度拆解、密鑰脫敏與 symlink／路徑遍歷防護、`--demo` 狀態保護、MCP stdio JSON-RPC 異常韌性（含 `node scripts/launch.mjs --demo` 端對端實測）、Marketplace `plugin.json`／`logo.svg`／`SKILL.md`／`100755` 規範檢查，以及橫跨 `.py`、`.mjs`/`.js` 與 `app.html` 的靜態零聯網安全掃描。
 
 ---
 
