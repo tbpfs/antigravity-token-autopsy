@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 500" width="880" height="500" font-family="Segoe UI, system-ui, -apple-system, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d0d14"/>
+      <stop offset="100%" stop-color="#161426"/>
+    </linearGradient>
+    <linearGradient id="barNorm" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#6b21a8"/>
+    </linearGradient>
+    <linearGradient id="barToday" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb7185"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="redCard" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2c1622"/>
+      <stop offset="100%" stop-color="#1a1a26"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="880" height="500" rx="16" fill="url(#bg)" stroke="#2e2b44" stroke-width="1.5"/>
+
+  <!-- Top Header -->
+  <text x="28" y="42" fill="#eef0f6" font-size="20" font-weight="800">🔬 Antigravity Token Autopsy</text>
+  <rect x="330" y="23" width="160" height="24" rx="12" fill="#172b3a" stroke="#38bdf8" stroke-opacity="0.6"/>
+  <text x="410" y="39" text-anchor="middle" fill="#38bdf8" font-size="11.5" font-weight="700">🧪 DEMO · 100% OFFLINE</text>
+  <rect x="692" y="22" width="52" height="26" rx="6" fill="#242434" stroke="#3a3954"/>
+  <text x="718" y="39" text-anchor="middle" fill="#eef0f6" font-size="12">繁中</text>
+  <rect x="752" y="22" width="100" height="26" rx="6" fill="#a855f7"/>
+  <text x="802" y="39" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">↻ Refresh</text>
+
+  <!-- Left Panel: Health Score + 4 Culprits -->
+  <rect x="28" y="64" width="430" height="92" rx="12" fill="#1a1a26" stroke="#2c2b40"/>
+  <circle cx="78" cy="110" r="32" fill="#242434" stroke="#fb7185" stroke-width="4"/>
+  <text x="78" y="114" text-anchor="middle" fill="#eef0f6" font-size="22" font-weight="800">42</text>
+  <text x="78" y="128" text-anchor="middle" fill="#9ca3af" font-size="9.5">Health</text>
+
+  <rect x="128" y="78" width="150" height="64" rx="8" fill="#242434"/>
+  <text x="140" y="96" fill="#9ca3af" font-size="11">Today New Tokens</text>
+  <text x="140" y="118" fill="#eef0f6" font-size="18" font-weight="800">1.50M</text>
+  <text x="140" y="133" fill="#22c55e" font-size="10.5">94 steps · Cache 87.2%</text>
+
+  <rect x="290" y="78" width="154" height="64" rx="8" fill="#242434"/>
+  <text x="302" y="96" fill="#9ca3af" font-size="11">Last 7 Days New</text>
+  <text x="302" y="118" fill="#eef0f6" font-size="18" font-weight="800">124.5M</text>
+  <text x="302" y="133" fill="#38bdf8" font-size="10.5">7,324 steps · Cache 91.5%</text>
+
+  <!-- 4 Culprits Grid -->
+  <!-- C1 -->
+  <rect x="28" y="170" width="208" height="142" rx="10" fill="url(#redCard)" stroke="#fb7185" stroke-opacity="0.5"/>
+  <rect x="28" y="170" width="4" height="142" rx="2" fill="#fb7185"/>
+  <text x="42" y="193" fill="#eef0f6" font-size="12.5" font-weight="700">1. Marathon Snowball</text>
+  <text x="218" y="193" text-anchor="end" font-size="12">🔴</text>
+  <text x="42" y="224" fill="#fb7185" font-size="24" font-weight="800">61.4%</text>
+  <text x="42" y="246" fill="#cbd5e1" font-size="11">8/148 heavy sessions (≥150 steps</text>
+  <text x="42" y="261" fill="#cbd5e1" font-size="11">or ≥200K ctx) ate 76.4M tokens</text>
+  <text x="42" y="286" fill="#38bdf8" font-size="10.5" font-weight="600">Fix: Smart Handoff / /compact</text>
+  <text x="42" y="300" fill="#38bdf8" font-size="10.5">before hitting ~100 steps</text>
+
+  <!-- C2 -->
+  <rect x="250" y="170" width="208" height="142" rx="10" fill="url(#redCard)" stroke="#fb7185" stroke-opacity="0.5"/>
+  <rect x="250" y="170" width="4" height="142" rx="2" fill="#fb7185"/>
+  <text x="264" y="193" fill="#eef0f6" font-size="12.5" font-weight="700">2. Model-Swap Tax</text>
+  <text x="440" y="193" text-anchor="end" font-size="12">🔴</text>
+  <text x="264" y="224" fill="#f59e0b" font-size="24" font-weight="800">4.85M</text>
+  <text x="264" y="246" fill="#cbd5e1" font-size="11">14 mid-session model swaps at</text>
+  <text x="264" y="261" fill="#cbd5e1" font-size="11">≥100K ctx dropped KV cache</text>
+  <text x="264" y="286" fill="#38bdf8" font-size="10.5" font-weight="600">Fix: Lock one model per long</text>
+  <text x="264" y="300" fill="#38bdf8" font-size="10.5">session; branch to switch tier</text>
+
+  <!-- C3 -->
+  <rect x="28" y="326" width="208" height="146" rx="10" fill="url(#redCard)" stroke="#fb7185" stroke-opacity="0.5"/>
+  <rect x="28" y="326" width="4" height="146" rx="2" fill="#fb7185"/>
+  <text x="42" y="349" fill="#eef0f6" font-size="12.5" font-weight="700">3. Subagent &amp; Media Leak</text>
+  <text x="218" y="349" text-anchor="end" font-size="12">🔴</text>
+  <text x="42" y="380" fill="#fb7185" font-size="24" font-weight="800">3.4K media</text>
+  <text x="42" y="402" fill="#cbd5e1" font-size="11">Top leak demo-sub: 2,840 images</text>
+  <text x="42" y="417" fill="#cbd5e1" font-size="11">with only 43.2% cache hit rate</text>
+  <text x="42" y="442" fill="#38bdf8" font-size="10.5" font-weight="600">Fix: Set explicit stop caps on</text>
+  <text x="42" y="456" fill="#38bdf8" font-size="10.5">browser &amp; vision subagents</text>
+
+  <!-- C4 -->
+  <rect x="250" y="326" width="208" height="146" rx="10" fill="url(#redCard)" stroke="#f59e0b" stroke-opacity="0.5"/>
+  <rect x="250" y="326" width="4" height="146" rx="2" fill="#f59e0b"/>
+  <text x="264" y="349" fill="#eef0f6" font-size="12.5" font-weight="700">4. Config &amp; Thinking Tax</text>
+  <text x="440" y="349" text-anchor="end" font-size="12">🟠</text>
+  <text x="264" y="380" fill="#d8b4fe" font-size="24" font-weight="800">~11.4K/turn</text>
+  <text x="264" y="402" fill="#cbd5e1" font-size="11">16 plugins · 18 skills · Thinking</text>
+  <text x="264" y="417" fill="#cbd5e1" font-size="11">chain is 3.4x final output</text>
+  <text x="264" y="442" fill="#38bdf8" font-size="10.5" font-weight="600">Fix: Disable idle MCP plugins;</text>
+  <text x="264" y="456" fill="#38bdf8" font-size="10.5">use Medium/Low for routine edits</text>
+
+  <!-- Right Panel Top: 7-Day Combo Chart -->
+  <rect x="474" y="64" width="378" height="214" rx="12" fill="#1a1a26" stroke="#2c2b40"/>
+  <text x="490" y="88" fill="#eef0f6" font-size="13" font-weight="700">📈 7-Day Daily Trend (Bars: New · Line: Steps)</text>
+  <text x="490" y="106" fill="#9ca3af" font-size="10.5">Peak Day: +46.4M (In 42.8M / Out 3.65M) · Cache 92.1% · 2,890 steps</text>
+
+  <!-- Grid -->
+  <line x1="510" y1="126" x2="824" y2="126" stroke="#ffffff" stroke-opacity="0.08" stroke-dasharray="2,3"/>
+  <line x1="510" y1="176" x2="824" y2="176" stroke="#ffffff" stroke-opacity="0.08" stroke-dasharray="2,3"/>
+  <line x1="510" y1="226" x2="824" y2="226" stroke="#ffffff" stroke-opacity="0.08" stroke-dasharray="2,3"/>
+  <text x="504" y="130" text-anchor="end" fill="#9ca3af" font-size="9.5">46M</text>
+  <text x="504" y="180" text-anchor="end" fill="#9ca3af" font-size="9.5">23M</text>
+  <text x="504" y="230" text-anchor="end" fill="#9ca3af" font-size="9.5">0</text>
+  <text x="830" y="130" fill="#38bdf8" font-size="9.5">2.9K</text>
+  <text x="830" y="180" fill="#38bdf8" font-size="9.5">1.4K</text>
+
+  <!-- Bars -->
+  <rect x="524" y="193" width="26" height="33" rx="4" fill="url(#barNorm)"/>
+  <rect x="568" y="203" width="26" height="23" rx="4" fill="url(#barNorm)"/>
+  <rect x="612" y="216" width="26" height="10" rx="4" fill="url(#barNorm)"/>
+  <rect x="656" y="199" width="26" height="27" rx="4" fill="url(#barNorm)"/>
+  <rect x="700" y="126" width="26" height="100" rx="4" fill="url(#barNorm)"/>
+  <rect x="744" y="153" width="26" height="73" rx="4" fill="url(#barNorm)"/>
+  <rect x="788" y="220" width="26" height="6" rx="3" fill="url(#barToday)"/>
+
+  <!-- Line -->
+  <polyline fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round"
+    points="537,194 581,207 625,217 669,202 713,126 757,159 801,222"/>
+  <circle cx="537" cy="194" r="3.5" fill="#111118" stroke="#38bdf8" stroke-width="2"/>
+  <circle cx="581" cy="207" r="3.5" fill="#111118" stroke="#38bdf8" stroke-width="2"/>
+  <circle cx="625" cy="217" r="3.5" fill="#111118" stroke="#38bdf8" stroke-width="2"/>
+  <circle cx="669" cy="202" r="3.5" fill="#111118" stroke="#38bdf8" stroke-width="2"/>
+  <circle cx="713" cy="126" r="3.5" fill="#111118" stroke="#38bdf8" stroke-width="2"/>
+  <circle cx="757" cy="159" r="3.5" fill="#111118" stroke="#38bdf8" stroke-width="2"/>
+  <circle cx="801" cy="222" r="3.5" fill="#111118" stroke="#38bdf8" stroke-width="2"/>
+
+  <!-- X Labels -->
+  <text x="537" y="244" text-anchor="middle" fill="#9ca3af" font-size="10">D-6</text>
+  <text x="581" y="244" text-anchor="middle" fill="#9ca3af" font-size="10">D-5</text>
+  <text x="625" y="244" text-anchor="middle" fill="#9ca3af" font-size="10">D-4</text>
+  <text x="669" y="244" text-anchor="middle" fill="#9ca3af" font-size="10">D-3</text>
+  <text x="713" y="244" text-anchor="middle" fill="#9ca3af" font-size="10">D-2</text>
+  <text x="757" y="244" text-anchor="middle" fill="#9ca3af" font-size="10">D-1</text>
+  <text x="801" y="244" text-anchor="middle" fill="#eef0f6" font-size="10" font-weight="700">Today</text>
+
+  <text x="490" y="266" fill="#9ca3af" font-size="10">🟣 New Tokens (In+Out)    🔵 Steps / Cache Hit % Toggle</text>
+
+  <!-- Right Panel Bottom: Red Alert Session + One-Click Handoff -->
+  <rect x="474" y="292" width="378" height="180" rx="12" fill="url(#redCard)" stroke="#fb7185" stroke-opacity="0.7"/>
+  <text x="490" y="316" fill="#eef0f6" font-size="13" font-weight="700">🔴 Refactor SaaS Billing &amp; Stripe Webhooks</text>
+  <rect x="490" y="326" width="128" height="20" rx="5" fill="#4c1d2d" stroke="#fb7185"/>
+  <text x="554" y="340" text-anchor="middle" fill="#fecdd3" font-size="10.5" font-weight="700">🔴 Split / /compact</text>
+  <rect x="626" y="326" width="66" height="20" rx="5" fill="#242434"/>
+  <text x="659" y="340" text-anchor="middle" fill="#cbd5e1" font-size="10.5">482 steps</text>
+  <rect x="700" y="326" width="84" height="20" rx="5" fill="#242434"/>
+  <text x="742" y="340" text-anchor="middle" fill="#cbd5e1" font-size="10.5">MaxCtx 524K</text>
+
+  <text x="490" y="368" fill="#cbd5e1" font-size="11.5">Burned: 13.38M New Tokens · 4 Model Swaps · Cache 91.9%</text>
+  <rect x="490" y="380" width="346" height="6" rx="3" fill="#242434"/>
+  <rect x="490" y="380" width="310" height="6" rx="3" fill="url(#barToday)"/>
+
+  <rect x="490" y="402" width="240" height="30" rx="7" fill="#a855f7"/>
+  <text x="610" y="421" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">✂️ Smart Handoff (New Session)</text>
+  <text x="490" y="454" fill="#9ca3af" font-size="10.5">Distills session tail &amp; launches a clean Antigravity session (target:new)</text>
+</svg>

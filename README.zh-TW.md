@@ -5,7 +5,11 @@
 <h1 align="center">Antigravity Token 抓漏達人（Token Autopsy）</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <b>繁體中文</b>
+  <a href="README.md">English</a> · <b>繁體中文</b> · <a href="https://tbpfs.github.io/antigravity-token-autopsy/zh-hant.html">繁中文件網</a> · <a href="https://tbpfs.github.io/antigravity-token-autopsy/">Docs Site</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/hero.webp" width="760" alt="Antigravity Token 抓漏達人看板娘檢視配額診斷圖表" />
 </p>
 
 <p align="center">

@@ -5,7 +5,11 @@
 <h1 align="center">Antigravity Token Autopsy</h1>
 
 <p align="center">
-  <b>English</b> · <a href="README.zh-TW.md">繁體中文</a>
+  <b>English</b> · <a href="README.zh-TW.md">繁體中文</a> · <a href="https://tbpfs.github.io/antigravity-token-autopsy/">Docs Site</a> · <a href="https://tbpfs.github.io/antigravity-token-autopsy/zh-hant.html">中文說明頁</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/hero.webp" width="760" alt="Antigravity Token Autopsy mascot inspecting token quota diagnostics" />
 </p>
 
 <p align="center">

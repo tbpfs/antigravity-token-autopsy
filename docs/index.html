@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Token Autopsy — Offline Antigravity Quota Audit</title>
+<meta name="description" content="Find the 4 hidden culprits draining 60%+ of your Antigravity weekly token quota. Zero dependencies, 100% offline MCP App and Skill.">
+<link rel="canonical" href="https://tbpfs.github.io/antigravity-token-autopsy/">
+<link rel="alternate" hreflang="en" href="https://tbpfs.github.io/antigravity-token-autopsy/">
+<link rel="alternate" hreflang="zh-Hant" href="https://tbpfs.github.io/antigravity-token-autopsy/zh-hant.html">
+<link rel="alternate" hreflang="x-default" href="https://tbpfs.github.io/antigravity-token-autopsy/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Token Autopsy — Offline Antigravity Quota Audit">
+<meta property="og:description" content="Uncover the 4 hidden culprits burning your Antigravity weekly token quota with one-click Smart Handoff. Pure Python stdlib, 0 network calls.">
+<meta property="og:url" content="https://tbpfs.github.io/antigravity-token-autopsy/">
+<meta property="og:image" content="https://tbpfs.github.io/antigravity-token-autopsy/images/og-card.jpg">
+<meta property="og:image:alt" content="Anime character Aily with red left eye and blue right eye inspecting clean blue token diagnostic cards at a white desk">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@tbpfs1">
+<meta name="twitter:creator" content="@tbpfs1">
+<meta name="twitter:title" content="Token Autopsy — Offline Antigravity Quota Audit">
+<meta name="twitter:description" content="Find the 4 hidden culprits draining 60%+ of your Antigravity weekly token quota — 100% offline, zero dependencies.">
+<meta name="twitter:image" content="https://tbpfs.github.io/antigravity-token-autopsy/images/og-card.jpg">
+<meta name="twitter:image:alt" content="Anime character Aily with red left eye and blue right eye inspecting clean blue token diagnostic cards at a white desk">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Antigravity Token Autopsy",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "softwareVersion": "1.2.0",
+  "license": "https://opensource.org/licenses/MIT",
+  "url": "https://tbpfs.github.io/antigravity-token-autopsy/",
+  "codeRepository": "https://github.com/tbpfs/antigravity-token-autopsy",
+  "description": "Zero-dependency local MCP App and Skill that inspects Antigravity transcript logs to expose the 4 hidden quota killers and Effort Tier burn.",
+  "author": {
+    "@type": "Person",
+    "@id": "https://ai-purplemaple.com/#creator",
+    "name": "Purple Maple",
+    "url": "https://ai-purplemaple.com/"
+  }
+}
+</script>
+<link rel="stylesheet" href="site.css?v=1">
+</head>
+<body>
+<a class="skip" href="#install">Skip to installation</a>
+<header>
+  <a class="brand" href="./"><span class="mark" aria-hidden="true">&gt;_</span> Token Autopsy</a>
+  <nav aria-label="Main navigation">
+    <a href="#install">Install</a>
+    <a href="#culprits">Culprits</a>
+    <a href="#demo">Demo</a>
+    <a href="zh-hant.html" lang="zh-Hant">繁體中文</a>
+    <a href="https://github.com/tbpfs/antigravity-token-autopsy">GitHub</a>
+  </nav>
+</header>
+<main>
+  <div class="hero">
+    <div class="intro">
+      <h1>Stop guessing where your token quota went.</h1>
+      <p>Audit local Antigravity logs in seconds to pinpoint the 4 hidden culprits, Effort Tier drain, and marathon snowballing — 100% offline with zero dependencies.</p>
+      <div class="actions">
+        <a class="primary" href="#install">Install plugin</a>
+        <a href="#culprits">See 4 culprits</a>
+      </div>
+    </div>
+    <img class="project-art" src="images/hero.webp" width="1536" height="1024" fetchpriority="high" alt="Anime mascot Aily with red left eye and blue right eye holding an amber lens beside floating blue token bar-chart cards at a white studio desk">
+  </div>
+
+  <div class="guide-layout">
+    <aside>
+      <nav aria-label="On this page">
+        <a href="#install">Installation</a>
+        <a href="#culprits">4 Hidden Culprits</a>
+        <a href="#preview">Dashboard Preview</a>
+        <a href="#demo">Safe Demo Mode</a>
+        <a href="#skill">MCP App &amp; Skill</a>
+        <a href="#privacy">Security &amp; Privacy</a>
+      </nav>
+    </aside>
+
+    <div class="guide">
+      <section id="install">
+        <h2>Install in 30 seconds</h2>
+        <p class="meta"><a href="https://github.com/tbpfs/antigravity-token-autopsy/releases/tag/v1.2.0">v1.2.0 Marketplace compliance release</a> · Requires Python 3.10+ and Node.js on <code>PATH</code> (0 <code>node_modules</code>).</p>
+        <div class="tabs" data-tab-group data-default-tab="tab-agy" hidden>
+          <button type="button" data-tab="tab-agy" aria-pressed="true">agy plugin (Recommended)</button>
+          <button type="button" data-tab="tab-git" aria-pressed="false">Manual git clone</button>
+          <button type="button" data-tab="tab-py" aria-pressed="false">Python only</button>
+        </div>
+
+        <div id="tab-agy">
+          <p>Works across Windows, macOS, and Linux and syncs automatically across Antigravity App, CLI, and IDE.</p>
+          <div class="command"><pre><code>agy plugin install https://github.com/tbpfs/antigravity-token-autopsy</code></pre></div>
+        </div>
+
+        <div id="tab-git">
+          <h3>macOS / Linux</h3>
+          <div class="command"><pre><code>git clone https://github.com/tbpfs/antigravity-token-autopsy.git ~/.gemini/config/plugins/token-autopsy</code></pre></div>
+          <h3>Windows PowerShell</h3>
+          <div class="command"><pre><code>git clone https://github.com/tbpfs/antigravity-token-autopsy.git "$env:USERPROFILE\.gemini\config\plugins\token-autopsy"</code></pre></div>
+        </div>
+
+        <div id="tab-py">
+          <p>After manual clone, update <code>mcp_config.json</code> inside the plugin folder to invoke Python directly (use <code>"python"</code> on Windows if <code>python3</code> is not aliased):</p>
+          <div class="command"><pre><code>{
+  "mcpServers": {
+    "autopsy": {
+      "command": "python3",
+      "args": ["-B", "${PLUGIN_ROOT}/server/server.py"]
+    }
+  }
+}</code></pre></div>
+        </div>
+
+        <details>
+          <summary>Upgrading from v1.1.x manual git clone?</summary>
+          <p>v1.2.0 renames the plugin namespace from <code>antigravity-token-autopsy</code> to <code>token-autopsy</code>. Remove the legacy folder first so both versions do not load side-by-side:</p>
+          <div class="command"><pre><code>rm -rf ~/.gemini/config/plugins/antigravity-token-autopsy</code></pre></div>
+          <div class="command"><pre><code>Remove-Item -Recurse -Force "$env:USERPROFILE\.gemini\config\plugins\antigravity-token-autopsy"</code></pre></div>
+        </details>
+      </section>
+
+      <section id="culprits">
+        <h2>4 hidden quota killers + Effort Tier burn</h2>
+        <p>Token counters only tell you how many millions vanished. Token Autopsy scans local <code>transcript.jsonl</code> files inside the selected window (<code>days</code>, default 7) to isolate exact causes and action paths.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Culprit</th>
+                <th>Detection Threshold</th>
+                <th>Built-in Cure</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Marathon Context Snowball</strong></td>
+                <td>Long sessions (<code>&gt;= 150</code> steps or <code>&gt;= 200K</code> ctx) eating 50–70% of weekly new tokens</td>
+                <td>Red-alert badge + One-click Smart Handoff (<code>target: "new"</code>)</td>
+              </tr>
+              <tr>
+                <td><strong>2. Model-Swap Cache Tax</strong></td>
+                <td>Mid-session model switches at <code>&gt;= 100K</code> context invalidating KV cache</td>
+                <td>Exact count of high-context swaps and wasted uncached input</td>
+              </tr>
+              <tr>
+                <td><strong>3. Subagent &amp; Media Leaks</strong></td>
+                <td>Background/browser subagents looping screenshots or dropping below <code>60%</code> cache hit</td>
+                <td>Pinpoints leaking subagent ID, media count, and cache %</td>
+              </tr>
+              <tr>
+                <td><strong>4. Config &amp; Effort Tier Tax</strong></td>
+                <td>Fixed per-turn size of <code>GEMINI.md</code>, plugins, skills, plus <code>thinking</code> vs Effort Tier share</td>
+                <td>Ranks <code>Extra High</code> / <code>High</code> vs <code>Medium</code> / <code>Low</code> burn</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="preview">
+        <h2>Dashboard &amp; live walkthrough</h2>
+        <p>Includes a 0–100 health score, interactive daily SVG trend chart, one-click anonymized Reddit/X share card, and bilingual EN / 繁中 toggle.</p>
+        <figure>
+          <img class="fixture" src="images/preview-demo.svg" width="960" height="540" loading="lazy" decoding="async" alt="Antigravity Token Autopsy dashboard showing 4 culprit cards, Effort Tier split, and 7-day trend chart">
+          <figcaption>Synthetic demo mode UI — <a href="https://youtu.be/Jyfxb6MwXzA">16:9 Walkthrough (2m 12s)</a> · <a href="https://youtube.com/shorts/OIXdrpJNdRE">9:16 Quick Shorts (49s)</a></figcaption>
+        </figure>
+      </section>
+
+      <section id="demo">
+        <h2>Preview safely with <code>--demo</code></h2>
+        <p>Click <strong>Demo</strong> in the top bar anytime or run the stdio MCP server with synthetic fixture data before inspecting your own logs.</p>
+        <div class="command"><pre><code>node scripts/launch.mjs --demo</code></pre></div>
+        <div class="command"><pre><code>python3 -B server/server.py --demo</code></pre></div>
+        <h3>Run test &amp; security suite</h3>
+        <div class="command"><pre><code>python3 -B -m unittest discover -s tests -v</code></pre></div>
+      </section>
+
+      <section id="skill">
+        <h2>Open the MCP App &amp; <code>token-audit</code> skill</h2>
+        <ol>
+          <li>Open Antigravity, click <strong>+</strong> in the right auxiliary pane, and pick <strong>Token Autopsy</strong> (or open it full-page from the left sidebar).</li>
+          <li>Or simply ask in chat: <code>Audit why I'm burning so many tokens</code> to trigger the bundled <code>token-audit</code> skill.</li>
+        </ol>
+      </section>
+
+      <section id="privacy">
+        <h2>Zero-network security &amp; privacy</h2>
+        <ul>
+          <li><strong>Zero external network calls:</strong> Static security tests ban <code>urllib</code>, <code>requests</code>, <code>socket</code>, <code>fetch</code>, and <code>WebSocket</code> across Python, Node launcher, and sandboxed HTML (<code>default-src 'none'</code>).</li>
+          <li><strong>Automatic redaction:</strong> Secret tokens, Bearer headers, and user directory paths are masked with <code>[REDACTED]</code> in Smart Handoff summaries.</li>
+          <li><strong>Calculate equivalent API bill:</strong> Pair findings with <a href="https://radar.ai-purplemaple.com/en/">TokenBench Lab</a> and save-quota guides at <a href="https://ai-purplemaple.com/learn/en/">Purple Maple Press</a>.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>
+<footer>
+  <strong>Token Autopsy</strong>
+  <span>Independent MIT open-source tool by <a href="https://ai-purplemaple.com/">Purple Maple</a> (not affiliated with Google).</span>
+  <a href="https://github.com/tbpfs/antigravity-token-autopsy/releases">Releases</a>
+  <a href="https://github.com/tbpfs/antigravity-token-autopsy/issues">Issues</a>
+  <a href="https://ai-purplemaple.com/">ai-purplemaple.com</a>
+</footer>
+<script defer src="site.js?v=1"></script>
+</body>
+</html>

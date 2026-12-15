@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Token Autopsy — Antigravity 本機配額抓漏工具</title>
+<meta name="description" content="幾秒揪出偷吃 60%+ Antigravity 週額度的四大隱藏元兇。純 Python 標準庫零依賴、100% 離線 MCP 側欄與診斷技能。">
+<link rel="canonical" href="https://tbpfs.github.io/antigravity-token-autopsy/zh-hant.html">
+<link rel="alternate" hreflang="en" href="https://tbpfs.github.io/antigravity-token-autopsy/">
+<link rel="alternate" hreflang="zh-Hant" href="https://tbpfs.github.io/antigravity-token-autopsy/zh-hant.html">
+<link rel="alternate" hreflang="x-default" href="https://tbpfs.github.io/antigravity-token-autopsy/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Token Autopsy — Antigravity 本機配額抓漏工具">
+<meta property="og:description" content="揪出吃掉週額度的四大隱藏元兇與思考強度佔比，內建一鍵脫敏濃縮開新對話。純 Python 零依賴、全程離線零聯網。">
+<meta property="og:url" content="https://tbpfs.github.io/antigravity-token-autopsy/zh-hant.html">
+<meta property="og:image" content="https://tbpfs.github.io/antigravity-token-autopsy/images/og-card.jpg">
+<meta property="og:image:alt" content="動漫角色白瀬アイリ擁有觀看者左側緋紅與右側蒼藍異色瞳，手持琥珀放大鏡檢視白色桌前懸浮的藍色 Token 圖表卡片">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@tbpfs1">
+<meta name="twitter:creator" content="@tbpfs1">
+<meta name="twitter:title" content="Token Autopsy — Antigravity 本機配額抓漏工具">
+<meta name="twitter:description" content="幾秒揪出偷吃 60%+ Antigravity 週額度的四大元兇，純本機離線、零依賴。">
+<meta name="twitter:image" content="https://tbpfs.github.io/antigravity-token-autopsy/images/og-card.jpg">
+<meta name="twitter:image:alt" content="動漫角色白瀬アイリ擁有觀看者左側緋紅與右側蒼藍異色瞳，手持琥珀放大鏡檢視白色桌前懸浮的藍色 Token 圖表卡片">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Antigravity Token 抓漏達人 (Token Autopsy)",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "softwareVersion": "1.2.0",
+  "license": "https://opensource.org/licenses/MIT",
+  "url": "https://tbpfs.github.io/antigravity-token-autopsy/zh-hant.html",
+  "codeRepository": "https://github.com/tbpfs/antigravity-token-autopsy",
+  "description": "零依賴本機 MCP App 與 Skill，離線解析 Antigravity 對話紀錄並精算四大配額殺手與思考強度佔比。",
+  "author": {
+    "@type": "Person",
+    "@id": "https://ai-purplemaple.com/#creator",
+    "name": "紫楓 (Purple Maple)",
+    "url": "https://ai-purplemaple.com/"
+  }
+}
+</script>
+<link rel="stylesheet" href="site.css?v=1">
+</head>
+<body>
+<a class="skip" href="#install">跳至安裝步驟</a>
+<header>
+  <a class="brand" href="zh-hant.html"><span class="mark" aria-hidden="true">&gt;_</span> Token Autopsy</a>
+  <nav aria-label="主導覽列">
+    <a href="#install">安裝</a>
+    <a href="#culprits">四大元兇</a>
+    <a href="#demo">示範模式</a>
+    <a href="./" lang="en">English</a>
+    <a href="https://github.com/tbpfs/antigravity-token-autopsy">GitHub</a>
+  </nav>
+</header>
+<main>
+  <div class="hero">
+    <div class="intro">
+      <h1>別再猜週額度到底怎麼蒸發的。</h1>
+      <p>幾秒掃描本機 Antigravity 紀錄，精準揪出偷吃 60%+ Token 的四大隱藏元兇與思考強度佔比，純 Python 標準庫、100% 離線不聯網。</p>
+      <div class="actions">
+        <a class="primary" href="#install">立即安裝外掛</a>
+        <a href="#culprits">看四大元兇</a>
+      </div>
+    </div>
+    <img class="project-art" src="images/hero.webp" width="1536" height="1024" fetchpriority="high" alt="動漫看板娘白瀬アイリ擁有觀看者左側緋紅與右側蒼藍異色瞳，在明亮白色工作室手持放大鏡檢視藍色數據卡片">
+  </div>
+
+  <div class="guide-layout">
+    <aside>
+      <nav aria-label="本頁目錄">
+        <a href="#install">30 秒安裝</a>
+        <a href="#culprits">四大配額元兇</a>
+        <a href="#preview">儀表板預覽</a>
+        <a href="#demo">安全示範模式</a>
+        <a href="#skill">側欄與診斷技能</a>
+        <a href="#privacy">資安與隱私保證</a>
+      </nav>
+    </aside>
+
+    <div class="guide">
+      <section id="install">
+        <h2>30 秒快速安裝</h2>
+        <p class="meta"><a href="https://github.com/tbpfs/antigravity-token-autopsy/releases/tag/v1.2.0">v1.2.0 市集規範相容版</a> · 需 Python 3.10+ 與 <code>PATH</code> 上的 Node.js（零 <code>node_modules</code>）。</p>
+        <div class="tabs" data-tab-group data-default-tab="tab-agy" hidden>
+          <button type="button" data-tab="tab-agy" aria-pressed="true">agy 一鍵安裝（推薦）</button>
+          <button type="button" data-tab="tab-git" aria-pressed="false">手動 git clone</button>
+          <button type="button" data-tab="tab-py" aria-pressed="false">無 Node 純 Python</button>
+        </div>
+
+        <div id="tab-agy">
+          <p>跨 Windows、macOS 與 Linux 免改路徑設定，並自動同步至 Antigravity App、CLI 與 IDE。</p>
+          <div class="command"><pre><code>agy plugin install https://github.com/tbpfs/antigravity-token-autopsy</code></pre></div>
+        </div>
+
+        <div id="tab-git">
+          <h3>macOS / Linux</h3>
+          <div class="command"><pre><code>git clone https://github.com/tbpfs/antigravity-token-autopsy.git ~/.gemini/config/plugins/token-autopsy</code></pre></div>
+          <h3>Windows PowerShell</h3>
+          <div class="command"><pre><code>git clone https://github.com/tbpfs/antigravity-token-autopsy.git "$env:USERPROFILE\.gemini\config\plugins\token-autopsy"</code></pre></div>
+        </div>
+
+        <div id="tab-py">
+          <p>手動 clone 後修改外掛目錄內的 <code>mcp_config.json</code> 直接呼叫 Python（Windows 若無 <code>python3</code> 請改 <code>"python"</code>）：</p>
+          <div class="command"><pre><code>{
+  "mcpServers": {
+    "autopsy": {
+      "command": "python3",
+      "args": ["-B", "${PLUGIN_ROOT}/server/server.py"]
+    }
+  }
+}</code></pre></div>
+        </div>
+
+        <details>
+          <summary>從 v1.1.x 手動複製版升級注意事項</summary>
+          <p>v1.2.0 依市集規範將外掛識別名更名為 <code>token-autopsy</code>，升級前請先刪除舊目錄避免新舊並存：</p>
+          <div class="command"><pre><code>rm -rf ~/.gemini/config/plugins/antigravity-token-autopsy</code></pre></div>
+          <div class="command"><pre><code>Remove-Item -Recurse -Force "$env:USERPROFILE\.gemini\config\plugins\antigravity-token-autopsy"</code></pre></div>
+        </details>
+      </section>
+
+      <section id="culprits">
+        <h2>四大隱藏元兇與思考強度拆解</h2>
+        <p>只看總 Token 數無法止血。本工具嚴格掃描選定天數（預設 7 天）內的本機 <code>transcript.jsonl</code>，直接抓出失血來源與處方。</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>隱藏元兇</th>
+                <th>實測抓漏邏輯</th>
+                <th>內建止血處方</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. 馬拉松雪球稅</strong></td>
+                <td>抓出 <code>&gt;= 150</code> 步或上下文 <code>&gt;= 200K</code> 的超長對話吃掉的週新 Token 比例</td>
+                <td>卡片紅燈警示 ＋ 一鍵濃縮開新對話（<code>target: "new"</code>）</td>
+              </tr>
+              <tr>
+                <td><strong>2. 切模型斷快取稅</strong></td>
+                <td>偵測 <code>&gt;= 100K</code> 高上下文中途換模型導致 KV Cache 歸零次數</td>
+                <td>精確量化白燒 Input Token，提醒長對話鎖定模型</td>
+              </tr>
+              <tr>
+                <td><strong>3. 子代理與截圖黑洞</strong></td>
+                <td>抓出背景狂吞截圖或快取命中率跌破 <code>60%</code> 的異常子代理</td>
+                <td>直接標示漏口子代理 ID、截圖數量與快取命中率</td>
+              </tr>
+              <tr>
+                <td><strong>4. 背景配置與思考膨脹</strong></td>
+                <td>盤點 <code>GEMINI.md</code>、外掛與 Skills 每輪固定開銷及 <code>thinking</code> 倍率</td>
+                <td>拆解 <code>Extra High</code> / <code>High</code> / <code>Medium</code> / <code>Low</code> 佔比</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="preview">
+        <h2>介面與實機演示</h2>
+        <p>整合 0–100 健康分、純 SVG 每日趨勢複合圖、一鍵去識別化戰績卡，以及右上角即時 <code>EN / 繁中</code> 切換。</p>
+        <figure>
+          <img class="fixture" src="images/preview-demo.svg" width="960" height="540" loading="lazy" decoding="async" alt="Antigravity Token 抓漏達人脫敏示範預覽：四大元兇卡片、思考強度佔比與 7 天趨勢圖">
+          <figcaption>脫敏示範資料畫面 — <a href="https://youtu.be/Jyfxb6MwXzA">16:9 完整教學長片（2 分 12 秒）</a> · <a href="https://youtube.com/shorts/OIXdrpJNdRE">9:16 艾莉精華 Shorts（49 秒）</a></figcaption>
+        </figure>
+      </section>
+
+      <section id="demo">
+        <h2>使用 <code>--demo</code> 無痛預覽</h2>
+        <p>隨時點選右上角 <strong>Demo</strong> 按鈕，或直接以虛構安全資料啟動伺服器測試與錄影。</p>
+        <div class="command"><pre><code>node scripts/launch.mjs --demo</code></pre></div>
+        <div class="command"><pre><code>python3 -B server/server.py --demo</code></pre></div>
+        <h3>執行單元與資安靜態測試</h3>
+        <div class="command"><pre><code>python3 -B -m unittest discover -s tests -v</code></pre></div>
+      </section>
+
+      <section id="skill">
+        <h2>開啟 MCP 側欄與 <code>token-audit</code> 技能</h2>
+        <ol>
+          <li>重開 Antigravity 後，點擊右側輔助側欄上方的 <strong>+</strong> 選擇 <strong>Token Autopsy</strong>（或從左側選單開啟全頁視圖）。</li>
+          <li>或直接在對話框輸入：<code>分析我為什麼耗這麼多 token</code>，自動觸發內建診斷 Skill。</li>
+        </ol>
+      </section>
+
+      <section id="privacy">
+        <h2>零聯網資安與隱私保證</h2>
+        <ul>
+          <li><strong>零外部連線：</strong>自動化測試強制封鎖 <code>urllib</code>、<code>requests</code>、<code>socket</code>、<code>fetch</code> 與 <code>WebSocket</code>，沙盒 iframe 採 <code>default-src 'none'</code>。</li>
+          <li><strong>自動密鑰脫敏：</strong>濃縮交接摘要自動以 <code>[REDACTED]</code> 遮罩 API 金鑰與本機路徑，絕不讀取 <code>.env</code>。</li>
+          <li><strong>延伸閱讀：</strong>前往 <a href="https://radar.ai-purplemaple.com/">TokenBench Lab</a> 換算等值 API 月費，或閱讀 <a href="https://ai-purplemaple.com/learn/">紫楓出版社實戰專書</a>。</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>
+<footer>
+  <strong>Token Autopsy</strong>
+  <span>由 <a href="https://ai-purplemaple.com/">紫楓（Purple Maple）</a> 維護之獨立開源 MIT 工具（非 Google 官方產品）。</span>
+  <a href="https://github.com/tbpfs/antigravity-token-autopsy/releases">版本下載</a>
+  <a href="https://github.com/tbpfs/antigravity-token-autopsy/issues">回報問題</a>
+  <a href="https://ai-purplemaple.com/">ai-purplemaple.com</a>
+</footer>
+<script defer src="site.js?v=1"></script>
+</body>
+</html>
