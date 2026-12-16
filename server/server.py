@@ -25,7 +25,7 @@ if str(HERE) not in sys.path:
 from autopsy import build_handoff_prompt, load_autopsy_report  # noqa: E402
 
 APP_URI = "ui://token-autopsy/app.html"
-SERVER_INFO = {"name": "token-autopsy", "version": "1.2.0"}
+SERVER_INFO = {"name": "token-autopsy", "version": "1.3.0"}
 PROTOCOL_VERSION = "2025-06-18"
 
 TOOLS = [
@@ -105,11 +105,19 @@ def _format_text_summary(report: dict[str, Any]) -> str:
     mode_tag = " [DEMO]" if report.get("demo") else ""
     score = report.get("health_score")
     score_str = f"{score}/100" if score is not None else "N/A"
+    ms = c["model_swap"]
+    pe_h = int(ms.get("plan_exec_handoffs") or 0)
+    pe_miss = int(ms.get("plan_exec_prefix_miss_tokens") or 0)
+    pe_note = (
+        f" ({pe_h} cost-saving Plan-Exec handoffs excluded; {_fmt_short(pe_miss)} true TTL/cold miss)"
+        if pe_h > 0
+        else ""
+    )
     lines = [
         f"Token Autopsy ({report['days']}d{mode_tag}) | Health Score: {score_str}",
         f"- Period New Tokens: {_fmt_short(p['in'] + p['out'])} (In {_fmt_short(p['in'])}, Out {_fmt_short(p['out'])}, Cache {_fmt_short(p['cache'])}, {p['steps']} steps)",
         f"- Culprit 1 (Marathon Snowball): {c['marathon']['count']}/{c['marathon']['total_convs']} sessions ate {c['marathon']['share_pct']}% ({_fmt_short(c['marathon']['net_tokens'])})",
-        f"- Culprit 2 (Model-Swap Cache Tax): {c['model_swap']['swaps']} high-ctx swaps wasted {_fmt_short(c['model_swap']['wasted_input_tokens'])} uncached input",
+        f"- Culprit 2 (Model-Swap Cache Tax): {ms['swaps']} manual high-ctx swaps wasted {_fmt_short(ms['wasted_input_tokens'])} uncached input{pe_note}",
         f"- Culprit 3 (Media / Subagent Leaks): {c['media_subagent']['total_media']} media items, {c['media_subagent']['leak_count']} anomalies",
         f"- Culprit 4 (Config & Thinking): ~{_fmt_short(c['config_thinking']['estimated_turn_overhead'])}/turn fixed overhead ({c['config_thinking']['plugin_count']} plugins, {c['config_thinking']['skill_count']} skills), thinking/output {c['config_thinking']['thinking_ratio']}x",
     ]

@@ -337,8 +337,8 @@
       c1Desc: (c) => `${c.count}/${c.total_convs} heavy sessions (≥150 steps or ≥200K ctx) ate ${fmtNum(c.net_tokens)}`,
       c1Fix: "Fix: Start a new session or run /compact at ~100 steps.",
       c2Title: "2. Model-Swap Tax",
-      c2Desc: (c) => `${c.swaps} mid-session model swaps at ≥100K ctx dropped KV cache`,
-      c2Fix: "Fix: Avoid switching models inside long conversations.",
+      c2Desc: (c) => `${c.swaps} manual swaps at ≥100K ctx dropped KV cache` + (c.plan_exec_handoffs ? ` · ${c.plan_exec_handoffs} Plan-Exec handoffs excluded (${fmtNum(c.plan_exec_prefix_miss_tokens || 0)} TTL/cold miss)` : ""),
+      c2Fix: "Fix: Keep one model per long session; Plan-Exec auto-handoffs save cost (split <180K to avoid 15m TTL expiry).",
       c3Title: "3. Subagent & Media Leak",
       c3Desc: (c) => c.top_leak_id ? `Top leak ${c.top_leak_id}: ${c.top_leak_media || 0} media (${c.top_leak_hit_rate}% cache)` : `${c.leak_count} low-cache or heavy-media anomalies`,
       c3Fix: "Fix: Cap browser subagent steps & avoid screenshot loops.",
@@ -380,8 +380,8 @@
       c1Desc: (c) => `${c.count}/${c.total_convs} 個超長對話（≥150步或≥200K）吃掉 ${fmtNum(c.net_tokens)}`,
       c1Fix: "處方：超過 100 步就開新對話或執行 /compact。",
       c2Title: "2. 切模型斷快取稅",
-      c2Desc: (c) => `在 ≥100K 上下文中途換模型 ${c.swaps} 次，害 KV Cache 重算`,
-      c2Fix: "處方：長對話中途盡量固定模型，換任務再開新對話。",
+      c2Desc: (c) => `≥100K 上下文中途手動切模型 ${c.swaps} 次斷快取` + (c.plan_exec_handoffs ? ` · 已排除 ${c.plan_exec_handoffs} 次省錢 Plan-Exec 交棒（實質冷/過期快取 ${fmtNum(c.plan_exec_prefix_miss_tokens || 0)}）` : ""),
+      c2Fix: "處方：長對話勿手動換模型；系統 Plan-Exec 交棒本質省錢，在 180K 前開新對話即可避免 15 分鐘快取過期。",
       c3Title: "3. 子代理與截圖黑洞",
       c3Desc: (c) => c.top_leak_id ? `最大漏口 ${c.top_leak_id}：${c.top_leak_media || 0} 張圖（快取 ${c.top_leak_hit_rate}%）` : `偵測到 ${c.leak_count} 個低快取或高圖片異常`,
       c3Fix: "處方：瀏覽器子代理給明確完成上限，避免截圖迴圈。",
@@ -539,7 +539,7 @@
       `Antigravity Token Autopsy (${currentDays}d${report.demo ? " DEMO" : ""}) | Health: ${scoreStr}`,
       `- New Tokens: ${fmtNum((p.in || 0) + (p.out || 0))} (Cache Hit ${hitRate(p.in, p.cache)}%, ${p.steps || 0} steps)`,
       `- Marathon Snowball: ${c1.share_pct ?? 0}% (${c1.count || 0}/${c1.total_convs || 0} sessions)`,
-      `- Model-Swap Cache Tax: ${c2.swaps || 0} swaps (${fmtNum(c2.wasted_input_tokens || 0)} uncached input)`,
+      `- Model-Swap Cache Tax: ${c2.swaps || 0} manual swaps (${fmtNum(c2.wasted_input_tokens || 0)} uncached input)` + (c2.plan_exec_handoffs ? ` · ${c2.plan_exec_handoffs} Plan-Exec excluded` : ""),
       `- Subagent / Media Leaks: ${c3.total_media || 0} media, ${c3.leak_count || 0} anomalies`,
       `- Config & Thinking: ~${fmtNum(c4.estimated_turn_overhead || 0)}/turn (${c4.plugin_count || 0} plugins, ${c4.skill_count || 0} skills), ${c4.thinking_ratio || 0}x thinking`,
     ];
@@ -693,7 +693,8 @@
             <span class="pill">${esc(r.mtime)}</span>
             <span class="pill">${r.steps} ${esc(t.steps)}</span>
             <span class="pill">MaxCtx ${fmtNum(r.max_ctx)}</span>
-            ${r.swap_count ? `<span class="pill">${r.swap_count} swaps</span>` : ""}
+            ${Number(r.swap_count) ? `<span class="pill">${Number(r.swap_count)} manual swaps</span>` : ""}
+            ${Number(r.plan_exec_handoffs) ? `<span class="pill clean">${Number(r.plan_exec_handoffs)} plan-exec</span>` : ""}
             ${r.media ? `<span class="pill">${r.media} media</span>` : ""}
             <span class="pill clean">Cache ${r.hit_rate}%</span>
           </div>
@@ -865,7 +866,7 @@
   (async () => {
     try {
       const initRes = await callHost("ui/initialize", {
-        appInfo: { name: "token-autopsy", version: "1.2.0" },
+        appInfo: { name: "token-autopsy", version: "1.3.0" },
         appCapabilities: {},
         protocolVersion: "2026-01-26"
       });

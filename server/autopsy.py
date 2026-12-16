@@ -153,6 +153,12 @@ def _clean_user_text(raw: Any, limit: int = 48) -> str:
     return cleaned[:limit]
 
 
+def _has_exit_plan_call(tool_calls: Any) -> bool:
+    return isinstance(tool_calls, list) and any(
+        isinstance(tc, dict) and tc.get("name") == "exit_plan_mode" for tc in tool_calls
+    )
+
+
 def _parse_transcript(path: Path, tz: timezone) -> dict[str, Any]:
     st = path.stat()
     cache_key = (str(path), str(tz))
@@ -169,9 +175,13 @@ def _parse_transcript(path: Path, tz: timezone) -> dict[str, Any]:
     first_user = ""
     prev_model = ""
     prev_ctx = 0
+    prev_had_exit_plan = False
+    pe_pairs: set[tuple[str, str]] = set()
+    last_ctx_by_model: dict[str, int] = {}
 
-    # 9-int daily buckets: [in, cache, out, steps, media, swap_count, swap_waste, thinking_chars, output_chars]
-    by_day: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0, 0, 0, 0, 0])
+    # 12-int daily buckets:
+    # [in, cache, out, steps, media, manual_swaps, manual_swap_waste, thinking_chars, output_chars, pe_handoffs, pe_handoff_input, pe_prefix_miss]
+    by_day: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
     by_model_day: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0, 0])
 
     try:
@@ -219,17 +229,33 @@ def _parse_transcript(path: Path, tz: timezone) -> dict[str, Any]:
                 d_arr[3] += 1
 
                 raw_model = str(obj.get("model") or "")
-                if (
-                    prev_model
-                    and raw_model
-                    and raw_model != prev_model
-                    and prev_ctx >= SWAP_CTX_THRESHOLD
-                    and it >= SWAP_INPUT_SPIKE
-                ):
-                    d_arr[5] += 1
-                    d_arr[6] += it
+                has_exit_plan = _has_exit_plan_call(obj.get("tool_calls"))
+                if prev_model and raw_model and raw_model != prev_model:
+                    is_pe_forward = prev_had_exit_plan
+                    if is_pe_forward:
+                        pe_pairs.add((prev_model, raw_model))
+                    is_pe_return = (raw_model, prev_model) in pe_pairs
+                    if prev_ctx >= SWAP_CTX_THRESHOLD and it >= SWAP_INPUT_SPIKE:
+                        if is_pe_forward or is_pe_return:
+                            d_arr[9] += 1
+                            d_arr[10] += it
+                            if is_pe_forward:
+                                gen_delta = max(0, ctx - prev_ctx)
+                                true_miss = max(0, it - gen_delta)
+                            else:
+                                prev_same_ctx = last_ctx_by_model.get(raw_model, 0)
+                                unread_exec = max(0, ctx - prev_same_ctx)
+                                true_miss = max(0, it - unread_exec)
+                            d_arr[11] += true_miss
+                        else:
+                            d_arr[5] += 1
+                            d_arr[6] += it
                 if raw_model:
                     prev_model = raw_model
+                    last_ctx_by_model[raw_model] = ctx
+                    prev_had_exit_plan = has_exit_plan
+                else:
+                    prev_had_exit_plan = False
                 prev_ctx = ctx
 
                 m_label = pretty_model(raw_model or "unknown")
@@ -354,6 +380,9 @@ def load_autopsy_report(
     seen_cache_keys: set[tuple[str, str]] = set()
     total_swaps = 0
     total_swap_waste = 0
+    total_pe_handoffs = 0
+    total_pe_input = 0
+    total_pe_miss = 0
     total_media = 0
     total_thinking_chars = 0
     total_output_chars = 0
@@ -370,6 +399,7 @@ def load_autopsy_report(
 
             win_in = win_cache = win_out = win_steps = 0
             win_media = win_swaps = win_swap_waste = 0
+            win_pe_handoffs = win_pe_input = win_pe_miss = 0
             win_thinking = win_output = 0
 
             for day_str, arr in parsed["by_day"].items():
@@ -384,6 +414,9 @@ def load_autopsy_report(
                 win_swap_waste += arr[6]
                 win_thinking += arr[7]
                 win_output += arr[8]
+                win_pe_handoffs += arr[9]
+                win_pe_input += arr[10]
+                win_pe_miss += arr[11]
 
                 if day_str == today_str:
                     today["in"] += arr[0]
@@ -445,6 +478,7 @@ def load_autopsy_report(
                     "hit_rate": win_hit_rate,
                     "swap_count": win_swaps,
                     "swap_waste": win_swap_waste,
+                    "plan_exec_handoffs": win_pe_handoffs,
                     "is_marathon": is_marathon,
                     "is_leak": is_leak,
                     "is_red": (
@@ -456,6 +490,9 @@ def load_autopsy_report(
             )
             total_swaps += win_swaps
             total_swap_waste += win_swap_waste
+            total_pe_handoffs += win_pe_handoffs
+            total_pe_input += win_pe_input
+            total_pe_miss += win_pe_miss
             total_media += win_media
             total_thinking_chars += win_thinking
             total_output_chars += win_output
@@ -514,6 +551,7 @@ def load_autopsy_report(
             "media": c["media"],
             "hit_rate": c["hit_rate"],
             "swap_count": c["swap_count"],
+            "plan_exec_handoffs": c["plan_exec_handoffs"],
             "is_red": c["is_red"],
         }
         for c in recent_sorted
@@ -576,6 +614,9 @@ def load_autopsy_report(
             "model_swap": {
                 "swaps": total_swaps,
                 "wasted_input_tokens": total_swap_waste,
+                "plan_exec_handoffs": total_pe_handoffs,
+                "plan_exec_input_tokens": total_pe_input,
+                "plan_exec_prefix_miss_tokens": total_pe_miss,
                 "severity": _severity(total_swap_waste, 2_000_000, 300_000),
             },
             "media_subagent": {
@@ -801,6 +842,9 @@ def build_demo_report(days: int = 7) -> dict[str, Any]:
             "model_swap": {
                 "swaps": total_swaps,
                 "wasted_input_tokens": 4_850_000,
+                "plan_exec_handoffs": 28,
+                "plan_exec_input_tokens": 3_420_000,
+                "plan_exec_prefix_miss_tokens": 1_180_000,
                 "severity": "high",
             },
             "media_subagent": {
@@ -837,6 +881,7 @@ def build_demo_report(days: int = 7) -> dict[str, Any]:
                 "media": 24,
                 "hit_rate": 91.9,
                 "swap_count": 4,
+                "plan_exec_handoffs": 18,
                 "is_red": True,
             },
             {
@@ -855,6 +900,7 @@ def build_demo_report(days: int = 7) -> dict[str, Any]:
                 "media": 2_840,
                 "hit_rate": 43.2,
                 "swap_count": 0,
+                "plan_exec_handoffs": 0,
                 "is_red": True,
             },
             {
@@ -873,6 +919,7 @@ def build_demo_report(days: int = 7) -> dict[str, Any]:
                 "media": 4,
                 "hit_rate": 87.5,
                 "swap_count": 0,
+                "plan_exec_handoffs": 0,
                 "is_red": False,
             },
             {
@@ -891,6 +938,7 @@ def build_demo_report(days: int = 7) -> dict[str, Any]:
                 "media": 2,
                 "hit_rate": 89.9,
                 "swap_count": 0,
+                "plan_exec_handoffs": 0,
                 "is_red": False,
             },
         ],

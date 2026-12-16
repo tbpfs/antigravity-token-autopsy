@@ -43,7 +43,7 @@ It inspects your local `transcript.jsonl` logs strictly within the selected wind
 | Culprit | What It Catches | Actionable Cure |
 | :--- | :--- | :--- |
 | **1. Marathon Context Snowball** | Long sessions (`>= 150` steps or `>= 200K` ctx) silently eating 50–70% of your weekly new tokens | Red-alert tagging + **One-click Smart Handoff** (`target: "new"`) |
-| **2. Model-Swap Cache Tax** | Switching models mid-conversation at `>= 100K` context, invalidating KV cache and burning uncached input tokens | Exact count of high-context swaps & wasted input tokens |
+| **2. Model-Swap Cache Tax** | Switching models manually mid-conversation at `>= 100K` context, invalidating KV cache (cost-saving **Plan-Execute** `exit_plan_mode` handoffs are excluded from the penalty and tracked with true TTL/cold miss) | Exact count of manual swaps & Plan-Exec TTL miss |
 | **3. Subagent & Media Leaks** | Invisible background/browser subagents looping screenshots or hitting poor cache hit rates (`< 60%`) | Pinpoints the exact leaking subagent ID, media count & cache % |
 | **4. Hidden Config & Thinking Tax** | Fixed per-turn overhead from `GEMINI.md`, enabled plugins, and skills + `thinking` vs `output` bloat + **Effort Tier share (`Extra High` / `High` / `Medium` / `Low`)** | Shows fixed per-turn tax & which effort tier drains your weekly cap |
 

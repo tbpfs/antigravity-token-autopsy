@@ -23,15 +23,15 @@ Use this skill whenever the user asks:
 3. **Deliver a 4-Culprit + Effort Tier Diagnostic Report**
    Present the real numbers returned by `open_autopsy` in a concise table, ranking culprits by impact:
    - **Culprit 1 — Marathon Context Snowball**: Sessions with `>= 150` steps or `>= 200K` peak context and the % of window new tokens they consumed.
-   - **Culprit 2 — Model-Swap Cache Tax**: High-context (`>= 100K`) mid-session model switches and total uncached input tokens burned by KV cache misses.
+   - **Culprit 2 — Model-Swap Cache Tax**: High-context (`>= 100K`) **manual** mid-session model switches and uncached input tokens burned by KV cache misses. Cost-saving **Plan-Execute auto-handoffs** (`exit_plan_mode` planner <-> executor, `plan_exec_handoffs`) are tracked separately with true TTL/cold miss (`plan_exec_prefix_miss_tokens`) and excluded from the manual-swap health penalty.
    - **Culprit 3 — Subagent & Media Leaks**: Total screenshots/media attached, number of anomaly sessions, and the worst low-cache subagent ID.
    - **Culprit 4 — Hidden Config & Thinking Overhead**: Estimated fixed per-turn system prompt overhead (`GEMINI.md` + installed plugins + skills) and `thinking` vs `output` expansion ratio.
    - **Effort Tier Breakdown**: Summarize `effort_breakdown` (e.g., `%` share from `Extra High` / `High` vs `Medium` / `Low`).
 
 4. **Prescribe Top 3 Immediate Fixes (Prioritized)**
    Only recommend fixes backed by the user's actual numbers:
-   - If Marathon share `>= 30%`: Instruct the user to click **Smart Handoff (New Session)** inside the Token Autopsy side pane or run `/compact` before hitting 100 steps.
-   - If Model-Swap waste `>= 300K`: Advise locking one model per long session and starting a fresh session when switching reasoning tiers.
+   - If Marathon share `>= 30%`: Instruct the user to click **Smart Handoff (New Session)** inside the Token Autopsy side pane or run `/compact` before hitting 100 steps (or `180K` context) to avoid >15m KV cache TTL misses.
+   - If manual Model-Swap waste `>= 300K`: Advise locking one model per long session and starting a fresh session when switching reasoning tiers (clarifying that automatic Plan-Execute handoffs already save cost and shouldn't be disabled).
    - If Media `>= 100` or `leak_count >= 1`: Recommend setting explicit step/completion caps on browser/vision subagents.
    - If Thinking ratio `>= 2.5x`, fixed overhead `>= 6K/turn`, or `High`/`Extra High` tier share `>= 50%`: Suggest switching to Medium/Low effort for routine edits and disabling unused MCP plugins.
 

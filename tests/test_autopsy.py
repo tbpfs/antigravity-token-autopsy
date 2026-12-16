@@ -261,7 +261,7 @@ class TestMcpProtocolAndSecurity(unittest.TestCase):
         self.assertEqual(proc.stderr.strip(), b"")
 
         by_id = {json.loads(ln)["id"]: json.loads(ln) for ln in proc.stdout.decode("utf-8").splitlines() if ln.strip()}
-        self.assertEqual(by_id[1]["result"]["serverInfo"], {"name": "token-autopsy", "version": "1.2.0"})
+        self.assertEqual(by_id[1]["result"]["serverInfo"], {"name": "token-autopsy", "version": "1.3.0"})
         self.assertEqual([t["name"] for t in by_id[2]["result"]["tools"]], ["open_autopsy", "refresh_autopsy", "generate_handoff_prompt"])
         self.assertEqual(by_id[3]["result"]["resources"][0]["uri"], "ui://token-autopsy/app.html")
         self.assertEqual(by_id[3]["result"]["resources"][0]["mimeType"], "text/html;profile=mcp-app")
@@ -454,13 +454,120 @@ class TestMcpProtocolAndSecurity(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, msg=proc.stderr.decode("utf-8", "replace"))
             self.assertEqual(proc.stderr.strip(), b"")
             by_id = {json.loads(ln)["id"]: json.loads(ln) for ln in proc.stdout.decode("utf-8").splitlines() if ln.strip()}
-            self.assertEqual(by_id[1]["result"]["serverInfo"], {"name": "token-autopsy", "version": "1.2.0"})
+            self.assertEqual(by_id[1]["result"]["serverInfo"], {"name": "token-autopsy", "version": "1.3.0"})
             self.assertIn("open_autopsy", [t["name"] for t in by_id[2]["result"]["tools"]])
             self.assertEqual(by_id[3]["result"]["resources"][0]["uri"], "ui://token-autopsy/app.html")
             html_text = by_id[4]["result"]["contents"][0]["text"]
             self.assertIn("token-autopsy", html_text)
-            self.assertIn("1.2.0", html_text)
+            self.assertIn("1.3.0", html_text)
             self.assertTrue(by_id[5]["result"]["structuredContent"]["demo"])
+
+    def test_13_plan_execute_handoffs_excluded_from_manual_swap_tax(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gdir = Path(tmp)
+            now_iso = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+            pe_log = gdir / "antigravity" / "brain" / "peconv-1111" / ".system_generated" / "logs" / "transcript.jsonl"
+            pe_log.parent.mkdir(parents=True)
+            rows = [
+                {"type": "USER_INPUT", "content": "<USER_REQUEST>Build feature X</USER_REQUEST>", "created_at": now_iso},
+                {
+                    "type": "PLANNER_RESPONSE",
+                    "model": "gemini-4-neon-xhigh",
+                    "input_tokens": 10_000,
+                    "cache_read_tokens": 210_000,
+                    "output_tokens": 2_000,
+                    "tool_calls": [{"name": "exit_plan_mode", "arguments": {}}],
+                    "created_at": now_iso,
+                },
+                {"type": "GENERIC", "content": "approved", "created_at": now_iso},
+                # Forward PE handoff: ctx 220K -> 225K (gen_delta=5K, true_miss=115K)
+                {"type": "PLANNER_RESPONSE", "model": "gemini-4-hydrogen-xhigh", "input_tokens": 120_000, "cache_read_tokens": 105_000, "output_tokens": 1_000, "created_at": now_iso},
+                # Executor grows ctx to 265K
+                {"type": "PLANNER_RESPONSE", "model": "gemini-4-hydrogen-xhigh", "input_tokens": 20_000, "cache_read_tokens": 245_000, "output_tokens": 1_000, "created_at": now_iso},
+                # Return PE handoff: ctx 270K, Neon last seen at 220K -> unread_exec=50K, true_miss=0; also triggers exit_plan_mode
+                {
+                    "type": "PLANNER_RESPONSE",
+                    "model": "gemini-4-neon-xhigh",
+                    "input_tokens": 50_000,
+                    "cache_read_tokens": 220_000,
+                    "output_tokens": 1_200,
+                    "tool_calls": [{"name": "exit_plan_mode", "arguments": {}}],
+                    "created_at": now_iso,
+                },
+                # Next forward PE handoff has in=10K (< SWAP_INPUT_SPIKE=50K), not counted
+                {"type": "PLANNER_RESPONSE", "model": "gemini-4-hydrogen-xhigh", "input_tokens": 10_000, "cache_read_tokens": 265_000, "output_tokens": 800, "created_at": now_iso},
+                {"type": "PLANNER_RESPONSE", "model": "gemini-4-hydrogen-xhigh", "input_tokens": 20_000, "cache_read_tokens": 275_000, "output_tokens": 800, "created_at": now_iso},
+                # Return PE handoff after TTL expiry: ctx 300K, Neon last seen at 270K -> unread_exec=30K, true_miss=170K
+                {"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-xhigh", "input_tokens": 200_000, "cache_read_tokens": 100_000, "output_tokens": 1_000, "created_at": now_iso},
+                # Manual swap at ctx=300K without exit_plan_mode -> MUST count as manual swap
+                {"type": "PLANNER_RESPONSE", "model": "claude-opus-5-5-high", "input_tokens": 150_000, "cache_read_tokens": 150_000, "output_tokens": 1_000, "created_at": now_iso},
+            ]
+            pe_log.write_text("\n".join(json.dumps(x) for x in rows), encoding="utf-8")
+
+            rep = autopsy.load_autopsy_report(days=7, gemini_dir=gdir, demo=False)
+            ms = rep["culprits"]["model_swap"]
+            self.assertEqual(ms["swaps"], 1)
+            self.assertEqual(ms["wasted_input_tokens"], 150_000)
+            self.assertEqual(ms["plan_exec_handoffs"], 3)
+            self.assertEqual(ms["plan_exec_input_tokens"], 370_000)
+            self.assertEqual(ms["plan_exec_prefix_miss_tokens"], 285_000)
+            self.assertEqual(rep["recent"][0]["swap_count"], 1)
+            self.assertEqual(rep["recent"][0]["plan_exec_handoffs"], 3)
+
+            summary = server._format_text_summary(rep)
+            self.assertIn("1 manual high-ctx swaps", summary)
+            self.assertIn("3 cost-saving Plan-Exec handoffs excluded", summary)
+
+            # Pure Plan-Execute session (0 manual swaps) must receive 0 swap penalty in health_score
+            gdir2 = Path(tmp) / "pure_pe"
+            pure_log = gdir2 / "antigravity" / "brain" / "purepe-2222" / ".system_generated" / "logs" / "transcript.jsonl"
+            pure_log.parent.mkdir(parents=True)
+            pure_log.write_text("\n".join(json.dumps(x) for x in rows[:-1]), encoding="utf-8")
+            rep_pure = autopsy.load_autopsy_report(days=7, gemini_dir=gdir2, demo=False)
+            self.assertEqual(rep_pure["culprits"]["model_swap"]["swaps"], 0)
+            self.assertEqual(rep_pure["culprits"]["model_swap"]["plan_exec_handoffs"], 3)
+            self.assertGreater(rep_pure["health_score"], rep["health_score"])
+
+            # Low-ctx (<100K) forward exit_plan_mode handoff, followed by compaction shrinkage & >=100K return
+            gdir3 = Path(tmp) / "low_then_compact"
+            low_log = gdir3 / "antigravity" / "brain" / "lowpe-3333" / ".system_generated" / "logs" / "transcript.jsonl"
+            low_log.parent.mkdir(parents=True)
+            low_rows = [
+                {"type": "USER_INPUT", "content": "Low ctx start", "created_at": now_iso},
+                {
+                    "type": "PLANNER_RESPONSE",
+                    "model": "gemini-4-neon-xhigh",
+                    "input_tokens": 20_000,
+                    "cache_read_tokens": 30_000,
+                    "output_tokens": 500,
+                    "tool_calls": [{"name": "exit_plan_mode", "arguments": {}}],
+                    "created_at": now_iso,
+                },
+                # Forward at ctx=50K (<100K): records pair, not counted as swap
+                {"type": "PLANNER_RESPONSE", "model": "gemini-4-hydrogen-xhigh", "input_tokens": 55_000, "cache_read_tokens": 10_000, "output_tokens": 500, "created_at": now_iso},
+                # Executor hits 150K, then compaction/return shrinks Neon ctx from 50K? Wait: grows to 150K -> return at 120K? Wait: let's test return at 150K after Neon saw 180K (compacted ctx < prev_same_ctx)
+                {"type": "PLANNER_RESPONSE", "model": "gemini-4-hydrogen-xhigh", "input_tokens": 20_000, "cache_read_tokens": 130_000, "output_tokens": 500, "created_at": now_iso},
+                # Return PE at ctx=160K (>=100K prev_ctx=150K, it=60K>=50K) -> unread_exec=110K, true_miss=0
+                {"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-xhigh", "input_tokens": 60_000, "cache_read_tokens": 100_000, "output_tokens": 500, "created_at": now_iso},
+                # Switch to hydrogen at 160K via manual or PE, then compact down to 110K
+                {
+                    "type": "PLANNER_RESPONSE",
+                    "model": "gemini-4-neon-xhigh",
+                    "input_tokens": 20_000,
+                    "cache_read_tokens": 160_000,
+                    "output_tokens": 500,
+                    "tool_calls": [{"name": "exit_plan_mode", "arguments": {}}],
+                    "created_at": now_iso,
+                },
+                {"type": "PLANNER_RESPONSE", "model": "gemini-4-hydrogen-xhigh", "input_tokens": 5_000, "cache_read_tokens": 180_000, "output_tokens": 500, "created_at": now_iso},
+                # Compacted return: ctx=110K < prev_same_ctx(180K) -> unread_exec clamped to 0, true_miss=60K
+                {"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-xhigh", "input_tokens": 60_000, "cache_read_tokens": 50_000, "output_tokens": 500, "created_at": now_iso},
+            ]
+            low_log.write_text("\n".join(json.dumps(x) for x in low_rows), encoding="utf-8")
+            rep_low = autopsy.load_autopsy_report(days=7, gemini_dir=gdir3, demo=False)
+            self.assertEqual(rep_low["culprits"]["model_swap"]["swaps"], 0)
+            self.assertEqual(rep_low["culprits"]["model_swap"]["plan_exec_handoffs"], 2)
+            self.assertEqual(rep_low["culprits"]["model_swap"]["plan_exec_prefix_miss_tokens"], 60_000)
 
 
 if __name__ == "__main__":

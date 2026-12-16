@@ -29,7 +29,7 @@
   "name": "Antigravity Token 抓漏達人 (Token Autopsy)",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows, macOS, Linux",
-  "softwareVersion": "1.2.0",
+  "softwareVersion": "1.3.0",
   "license": "https://opensource.org/licenses/MIT",
   "url": "https://tbpfs.github.io/antigravity-token-autopsy/zh-hant.html",
   "codeRepository": "https://github.com/tbpfs/antigravity-token-autopsy",
@@ -84,7 +84,7 @@
     <div class="guide">
       <section id="install">
         <h2>30 秒快速安裝</h2>
-        <p class="meta"><a href="https://github.com/tbpfs/antigravity-token-autopsy/releases/tag/v1.2.0">v1.2.0 市集規範相容版</a> · 需 Python 3.10+ 與 <code>PATH</code> 上的 Node.js（零 <code>node_modules</code>）。</p>
+        <p class="meta"><a href="https://github.com/tbpfs/antigravity-token-autopsy/releases/tag/v1.3.0">v1.3.0 Plan-Execute 智慧分離版</a> · 需 Python 3.10+ 與 <code>PATH</code> 上的 Node.js（零 <code>node_modules</code>）。</p>
         <div class="tabs" data-tab-group data-default-tab="tab-agy" hidden>
           <button type="button" data-tab="tab-agy" aria-pressed="true">agy 一鍵安裝（推薦）</button>
           <button type="button" data-tab="tab-git" aria-pressed="false">手動 git clone</button>
@@ -143,8 +143,8 @@
               </tr>
               <tr>
                 <td><strong>2. 切模型斷快取稅</strong></td>
-                <td>偵測 <code>&gt;= 100K</code> 高上下文中途換模型導致 KV Cache 歸零次數</td>
-                <td>精確量化白燒 Input Token，提醒長對話鎖定模型</td>
+                <td>偵測 <code>&gt;= 100K</code> 高上下文手動中途換模型導致 KV Cache 歸零（已排除省錢 Plan-Execute 自動交棒）</td>
+                <td>量化手動白燒 Token 與 Plan-Exec 過期重算，提醒長對話鎖定模型</td>
               </tr>
               <tr>
                 <td><strong>3. 子代理與截圖黑洞</strong></td>
